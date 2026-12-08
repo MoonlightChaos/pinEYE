@@ -2,7 +2,9 @@
 
 > *One Eye to check them all.* — 面向嘉立创 EDA 专业版的打样 / SMT 前原理图设计意图与 BOM 只读复核工具
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](#安装与环境要求)
+参赛话题：#嘉立创EDA AI生态热身赛
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](#三-安装与环境要求)
 [![License](https://img.shields.io/badge/License-MIT-green)](./pyproject.toml)
 
 ---
@@ -140,9 +142,53 @@ PYTHONPATH=src python3 -m pineye optimize-pins \
 
 ---
 
-## 七、 验证与目录结构
+## 七、 目标验收表、可运行测试案例与目录结构
 
-项目使用真实硬件工程 **CUBE（CH32V307 + ESP-WROOM-02D 开源桌面信息屏）** 完成基线与故障注入验收，详见 [ACCEPTANCE.md](./ACCEPTANCE.md)。
+项目使用真实硬件工程 **CUBE（CH32V307 + ESP-WROOM-02D 开源桌面信息屏）** 完成基线与故障注入验收，完整说明另见 [ACCEPTANCE.md](./ACCEPTANCE.md)。
+
+### 1. 目标验收表
+
+| 验收目标 | 验收方法 | 预期结果 | 状态 |
+| --- | --- | --- | --- |
+| 正确基线全通过且确定性一致 | 对 CUBE 基线连续运行两次 `pineye check` | 退出码均为 `0`，14 项全 `PASS`，两次报告字节级一致 | 已通过 |
+| 检出「串口接反」错误 | 测试副本对调 `U14.11(RXD)` 与 `U14.12(TXD)` 网络 | 退出码为 `1`，定位 `U1 -> U14` 及引脚 `97/11`、`98/12` | 已通过 |
+| 检出「同封装错料」错误 | 测试副本保持 `U14` 封装不变，改为 `ESP-WROOM-02U-N4` / `C700000` | 退出码为 `1`，定位 `U14` 及错误型号/立创编号 | 已通过 |
+| 只读安全与原工程零改动 | 运行 `--live-eda` 实机导出前后比对原 `.epro2` SHA-256 | 原工程指纹完全一致；直连 `--live` 模式不关闭用户窗口 | 已通过 |
+| 布局后 Pin 优化探索（V2） | 对 CUBE 布局快照运行 `pineye optimize-pins` | 退出码为 `0`，输出只读建议且交叉估计由 `46` 降至 `40` | 已通过 |
+
+### 2. 至少 3 个可运行测试案例及预期结果
+
+#### 案例 1：CUBE 正确基线离线复核
+```bash
+PYTHONPATH=src python3 -m pineye check \
+  --netlist examples/cube/baseline/netlist.json \
+  --bom examples/cube/baseline/bom.csv \
+  --rules rules/cube.pineye.yaml
+```
+- **预期结果**：退出码 `0`，终端输出 Markdown 报告，总状态为 `**PASS**`（`总计 14 项 | 通过 14 项 | 失败 0 项`）。样本见 [baseline_pass.md](./examples/cube/acceptance_reports/baseline_pass.md)。
+
+#### 案例 2：CUBE 故障注入自动验收（基线 + 串口接反 + 同封装错料）
+```bash
+python3 scripts/run_acceptance.py
+```
+- **预期结果**：依次自动验证基线两次一致通过（`exit=0`）、案例 A「串口接反」失败定位到 `U1 -> U14` 引脚 `97/11` 与 `98/12`（`exit=1`）、案例 B「同封装错料」失败定位到 `U14` 错料 `ESP-WROOM-02U-N4`（`exit=1`），最后打印 `ALL ACCEPTANCE CHECKS PASSED!`。样本见 [case_a_uart_swapped_fail.md](./examples/cube/acceptance_reports/case_a_uart_swapped_fail.md) 与 [case_b_wrong_mpn_fail.md](./examples/cube/acceptance_reports/case_b_wrong_mpn_fail.md)。
+
+#### 案例 3：V2 布局后 Pin 连接优化探索
+```bash
+PYTHONPATH=src python3 -m pineye optimize-pins \
+  --netlist examples/cube/baseline/netlist.json \
+  --pcb examples/cube/baseline/pcb_layout.json \
+  --rules rules/cube.pineye.yaml
+```
+- **预期结果**：退出码 `0`，输出 `U1` Port E 引脚组（`PE2~PE6`）优化对比表，飞线交叉估计由 `46` 降至 `40`（`-6`），欧氏总长由 `7475.02 mil` 降至 `7469.10 mil`。样本见 [pin_optimization_report.md](./examples/cube/pin_optimization_report.md)。
+
+#### 补充：运行全量单元测试套件（24 个用例）
+```bash
+PYTHONPATH=src:. python3 -m unittest discover -s tests -v
+```
+- **预期结果**：24 个测试方法全部通过（`Ran 24 tests ... OK`）。
+
+### 3. 仓库目录结构
 
 ```text
 .
