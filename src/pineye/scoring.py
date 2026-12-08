@@ -115,8 +115,10 @@ def _convert_rule_findings(
 
 
 def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
-    if not sch_drc:
+    if sch_drc is None:
         return []
+    if not isinstance(sch_drc, list):
+        raise ValueError("SCH DRC 需要详细检查结果数组")
     items: list[ReviewFinding] = []
     for idx, err in enumerate(sch_drc):
         if isinstance(err, str):
@@ -129,7 +131,7 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
             msg = str(err.get("message") or err.get("msg") or err.get("errorMessage") or err)
             code = str(err.get("rule") or err.get("code") or f"sch_drc_{idx}")
         else:
-            continue
+            raise ValueError("DRC 违规条目格式错误")
         items.append(
             ReviewFinding(
                 finding_key=make_finding_key(code, "SCH_DRC", "-", msg),
@@ -150,13 +152,15 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
 
 
 def _convert_pcb_drc(pcb_drc: dict[str, Any] | list[Any] | None) -> list[ReviewFinding]:
-    if not pcb_drc:
+    if pcb_drc is None:
         return []
-    raw_list: list[Any] = []
-    if isinstance(pcb_drc, list):
-        raw_list = pcb_drc
-    elif isinstance(pcb_drc, dict):
-        raw_list = list(pcb_drc.get("violations") or pcb_drc.get("errors") or [])
+    raw_list = pcb_drc
+    if isinstance(pcb_drc, dict):
+        raw_list = pcb_drc.get("violations", pcb_drc.get("errors"))
+        if pcb_drc.get("passed") is False and raw_list == []:
+            raw_list = ["PCB DRC 未通过，客户端没有返回违规明细"]
+    if not isinstance(raw_list, list):
+        raise ValueError("PCB DRC 缺少有效的违规明细数组")
 
     items: list[ReviewFinding] = []
     for idx, v in enumerate(raw_list):
@@ -166,7 +170,7 @@ def _convert_pcb_drc(pcb_drc: dict[str, Any] | list[Any] | None) -> list[ReviewF
             msg = str(v.get("message") or v.get("description") or v.get("name") or v)
             rule = str(v.get("ruleName") or v.get("type") or f"pcb_drc_{idx}")
         else:
-            continue
+            raise ValueError("DRC 违规条目格式错误")
         items.append(
             ReviewFinding(
                 finding_key=make_finding_key(rule, "PCB_DRC", "-", msg),
@@ -278,6 +282,18 @@ def pre_fab_signoff(
         if rules is not None and rules.pinmux_constraints:
             opt_report = explore_pin_optimizations(rules, netlist, pcb_layout)
 
+    if not bom_entries:
+        raise ValueError("投板签核需要包含器件明细的 BOM")
+    for label, evidence in (("PCB 布局", pcb_layout), ("SCH DRC", sch_drc), ("PCB DRC", pcb_drc)):
+        if evidence is None:
+            raw.append(ReviewFinding(
+                finding_key=make_finding_key("signoff_missing", label, "-", "missing"),
+                rule_id="signoff_missing_evidence", title=f"缺少{label}结果", stage="signoff",
+                source="rule", severity="warning", designator=label, pin="-",
+                expected="提供本版工程的检查结果", actual="未提供",
+                hint="补齐本次签核数据后重新运行。", ignorable=False,
+            ))
+
     raw.extend(_convert_pcb_drc(pcb_drc))
 
     # BOM 下单完整性：已加入 BOM 的器件不可缺少封装，缺少 MPN/立创编号给黄灯
@@ -326,7 +342,7 @@ def pre_fab_signoff(
         reason = f"存在 {summary.error_count} 项红灯阻断问题，强烈建议修复后再投板。"
     elif summary.light == "YELLOW":
         verdict = "CONDITIONAL_GO"
-        reason = f"无红灯硬性错误，存在 {summary.warning_count} 项未忽略的黄灯提醒；人工确认风险可控后可以投板。"
+        reason = f"无红灯硬性错误，存在 {summary.warning_count} 项待确认项。请逐项处理并补齐缺失的检查结果。"
     else:
         verdict = "GO"
         reason = "原理图、BOM、布局及 DRC 复核均通过（绿灯），满足投板条件。"

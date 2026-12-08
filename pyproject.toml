@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pineye"
-version = "0.3.1"
+version = "0.3.2"
 description = "PinEye (全视之眼) — Pre-fab schematic intent, BOM, placement & cost guard for EasyEDA Pro & LCEDA Pro / 面向 EasyEDA Pro 与嘉立创 EDA 专业版的原理图、BOM 及布局只读复核工具"
 readme = "README.md"
 requires-python = ">=3.10"

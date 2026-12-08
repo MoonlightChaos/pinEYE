@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import tempfile
+import ipaddress
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -62,7 +64,9 @@ def _parse_inline_inputs(body: dict[str, Any]) -> tuple[Any, dict, dict | None, 
 def handle_api_request(path: str, body: dict[str, Any], default_ignores_path: Path | None = None) -> dict[str, Any]:
     """纯函数分发 HTTP API 请求，便于单元测试与服务器复用。"""
     if path == "/api/ignore-warning":
-        target_path = Path(body.get("ignoresPath") or default_ignores_path or ".pineye-ignores.json")
+        if "ignoresPath" in body:
+            raise ValueError("请使用 serve --ignores-file 设置忽略列表路径")
+        target_path = default_ignores_path or Path(".pineye-ignores.json")
         key = str(body.get("findingKey") or "").strip()
         if not key:
             raise ValueError("缺少 findingKey")
@@ -70,7 +74,9 @@ def handle_api_request(path: str, body: dict[str, Any], default_ignores_path: Pa
         return {"ok": True, "ignores": updated}
 
     netlist, bom_entries, pcb_layout, rules, inline_ignores = _parse_inline_inputs(body)
-    file_ignores = load_ignores(default_ignores_path) if default_ignores_path else {}
+    if path in ("/api/optimize-cost", "/api/pre-fab-signoff", "/api/review-schematic") and not bom_entries:
+        raise ValueError("缺少包含器件明细的 BOM")
+    file_ignores = load_ignores(default_ignores_path or Path(".pineye-ignores.json"))
     ignores = {**file_ignores, **inline_ignores}
     ai_cfg = AIConfig.from_env_or_dict(body.get("aiConfig"))
 
@@ -136,15 +142,43 @@ def handle_api_request(path: str, body: dict[str, Any], default_ignores_path: Pa
     raise ValueError(f"未知接口路径: {path}")
 
 
-def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: Path | None = None) -> None:
+def _loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _allowed_origin(origin: str) -> bool:
+    if origin == "null":  # 本地 EDA iframe 的不透明来源
+        return True
+    url = urlsplit(origin)
+    host = url.hostname or ""
+    return url.scheme in ("http", "https") and (
+        _loopback(host) or (url.scheme == "https" and any(
+            host == domain or host.endswith("." + domain) for domain in ("lceda.cn", "easyeda.com")
+        ))
+    )
+
+
+def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: Path | None = None,
+                      allowed_origins: tuple[str, ...] = ()) -> None:
     """启动本地 HTTP Bridge 服务（仅绑定本机回环地址）。"""
+
+    if not _loopback(host):
+        raise ValueError("HTTP Bridge 仅支持绑定本机回环地址")
 
     class Handler(BaseHTTPRequestHandler):
         def _send_json(self, code: int, payload: dict[str, Any]) -> None:
             data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            origin = self.headers.get("Origin")
+            if origin and (origin in allowed_origins or _allowed_origin(origin)):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.send_header("Content-Length", str(len(data)))
@@ -153,7 +187,10 @@ def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: 
 
         def do_OPTIONS(self) -> None:  # noqa: N802
             self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
+            origin = self.headers.get("Origin")
+            if origin and (origin in allowed_origins or _allowed_origin(origin)):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.end_headers()
@@ -166,6 +203,17 @@ def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: 
 
         def do_POST(self) -> None:  # noqa: N802
             try:
+                request_host = urlsplit("//" + self.headers.get("Host", "")).hostname or ""
+                if not _loopback(request_host):
+                    self._send_json(403, {"ok": False, "error": "需要本机主机名"})
+                    return
+                origin = self.headers.get("Origin")
+                if origin and origin not in allowed_origins and not _allowed_origin(origin):
+                    self._send_json(403, {"ok": False, "error": "来源未授权"})
+                    return
+                if self.headers.get_content_type() != "application/json":
+                    self._send_json(415, {"ok": False, "error": "需要 application/json"})
+                    return
                 length = int(self.headers.get("Content-Length") or "0")
                 raw = self.rfile.read(length) if length > 0 else b"{}"
                 body = json.loads(raw.decode("utf-8"))

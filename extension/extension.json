@@ -3,7 +3,7 @@
   "uuid": "9c2e8f4a1b7d4e58a3c6d9102f84e1b7",
   "displayName": "PinEye 全视之眼 (EasyEDA Pro & 立创EDA)",
   "description": "Pre-fab schematic review, post-placement pin optimization, sign-off, and BOM cost optimization for EasyEDA Pro & LCEDA Pro. 支持原理图确认、布局中期确认、投板前签核与 BOM 成本优化。",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "MoonlightChaos",
   "engines": {
     "eda": "^3.2.0"
@@ -97,7 +97,7 @@
   },
   "files": {
     "/js/index.js": "e688344f5a2cf4b2855d1e55bdd74bb6",
-    "/iframe/panel.html": "e413a16a75b3f85a2aacb0e740ab0c19",
+    "/iframe/panel.html": "672f9edec6f83b1eab02e3c052aa3c48",
     "/images/logo.png": "898df9c6476a02436409098594bf9cfd"
   }
 }

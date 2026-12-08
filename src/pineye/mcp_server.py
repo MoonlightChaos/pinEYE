@@ -66,6 +66,8 @@ TOOLS_SCHEMA = [
                 "session_id": {"type": "string"},
                 "netlist": {"type": "string"},
                 "bom": {"type": "string"},
+                "sch_drc": {"type": "array", "description": "原理图 DRC 明细"},
+                "pcb_drc": {"description": "PCB DRC 明细数组或包含 violations 的结果对象"},
                 "pcb": {"type": "string"},
                 "rules": {"type": "string"},
                 "ignores_file": {"type": "string"},
@@ -162,7 +164,8 @@ def handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "pre_fab_signoff":
         need_pcb = bool(args.get("pcb") or args.get("project") or args.get("live") or args.get("session_id"))
         netlist, bom, pcb = _load_inputs_from_args(args, need_bom=True, need_pcb=need_pcb)
-        res = pre_fab_signoff(netlist, bom, pcb_layout=pcb, rules=rules, ignores=ignores)
+        res = pre_fab_signoff(netlist, bom, pcb_layout=pcb, rules=rules, ignores=ignores,
+                              sch_drc=args.get("sch_drc"), pcb_drc=args.get("pcb_drc"))
         return stage_review_to_dict(res)
 
     if name == "optimize_bom_cost":

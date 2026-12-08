@@ -20,14 +20,17 @@ class AIConfig:
     @classmethod
     def from_env_or_dict(cls, raw: dict | None = None) -> AIConfig:
         raw = raw or {}
-        api_key = str(raw.get("api_key") or raw.get("apiKey") or os.environ.get("PINEYE_API_KEY") or "").strip()
-        base_url = str(
-            raw.get("base_url")
-            or raw.get("baseUrl")
-            or os.environ.get("PINEYE_BASE_URL")
-            or "https://api.deepseek.com/v1"
-        ).strip().rstrip("/")
-        model = str(raw.get("model") or os.environ.get("PINEYE_MODEL") or "deepseek-chat").strip()
+        # 面板自带凭据时才使用面板端点，服务端凭据始终跟随服务端配置。
+        api_key = str(raw.get("api_key") or raw.get("apiKey") or "").strip()
+        if api_key:
+            base_url = raw.get("base_url") or raw.get("baseUrl")
+            model = raw.get("model")
+        else:
+            api_key = os.environ.get("PINEYE_API_KEY", "").strip()
+            base_url = os.environ.get("PINEYE_BASE_URL")
+            model = os.environ.get("PINEYE_MODEL")
+        base_url = str(base_url or "https://api.deepseek.com/v1").strip().rstrip("/")
+        model = str(model or "deepseek-chat").strip()
         return cls(api_key=api_key, base_url=base_url, model=model)
 
     @property

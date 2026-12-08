@@ -18,6 +18,7 @@ from pineye.exporter import (
     export_live_session,
     export_project,
     list_live_sessions,
+    select_live_session,
     project_source,
     protect_output,
 )
@@ -126,6 +127,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # 按钮 3：signoff
     p_so = sub.add_parser("signoff", help="按钮 3【投板前确认】：综合原理图/BOM/布局/DRC 签核与投板建议")
+    p_so.add_argument("--sch-drc", help="本版原理图的详细 DRC JSON 文件")
+    p_so.add_argument("--pcb-drc", help="本版 PCB 的详细 DRC JSON 文件")
     _add_eda_source_args(p_so, allow_pcb=True)
     p_so.add_argument("--rules", help="可选：PinEye YAML 规则文件路径")
     p_so.add_argument("--ignores", help="可选：人工忽略列表 JSON 文件路径")
@@ -151,6 +154,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_srv = sub.add_parser("serve", help="启动本地 HTTP Bridge 服务（供嘉立创 EDA 扩展面板调用）")
     p_srv.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
     p_srv.add_argument("--port", type=int, default=18421, help="监听端口（默认 18421）")
+    p_srv.add_argument("--allow-origin", action="append", default=[], help="额外允许的 EDA 面板 Origin，需完整匹配")
     p_srv.add_argument("--ignores-file", help="可选：默认人工忽略列表 JSON 文件路径")
 
     return parser
@@ -272,9 +276,14 @@ def main(argv: list[str] | None = None) -> int:
             inputs = [
                 Path(value)
                 for key, value in vars(args).items()
-                if key in {"project", "rules", "netlist", "bom", "pcb", "ignores"} and value is not None
+                if key in {"project", "rules", "netlist", "bom", "pcb", "ignores", "sch_drc", "pcb_drc"} and value is not None
             ]
-            if args.command == "run" and getattr(args, "project", None):
+            if getattr(args, "live", False) or getattr(args, "session", None):
+                session = select_live_session(args.lceda_bin, args.session)
+                args.session = session.session_id
+                if session.path:
+                    inputs.append(project_source(Path(session.path)))
+            if getattr(args, "project", None):
                 inputs.append(project_source(Path(args.project)))
             if getattr(args, "export_dir", None):
                 export_dir = Path(args.export_dir)
@@ -397,7 +406,11 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 has_pcb_source = bool(args.pcb or args.project or args.live or args.session)
                 netlist, bom, pcb_data = _load_stage_inputs(args, need_bom=True, need_pcb=has_pcb_source)
-                res = pre_fab_signoff(netlist, bom, pcb_layout=pcb_data, rules=rules, ignores=ignores)
+                res = pre_fab_signoff(
+                    netlist, bom, pcb_layout=pcb_data, rules=rules, ignores=ignores,
+                    sch_drc=json.loads(Path(args.sch_drc).read_text(encoding="utf-8")) if args.sch_drc else None,
+                    pcb_drc=json.loads(Path(args.pcb_drc).read_text(encoding="utf-8")) if args.pcb_drc else None,
+                )
 
             output_text = (
                 json.dumps(stage_review_to_dict(res), ensure_ascii=False, indent=2)
@@ -429,6 +442,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "serve":
             serve_http_bridge(
                 host=args.host,
+                allowed_origins=tuple(args.allow_origin),
                 port=args.port,
                 ignores_path=Path(args.ignores_file) if args.ignores_file else None,
             )

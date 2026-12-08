@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 from pineye.models import BomEntry, NetComponent, NetlistData, NetPin
 
+from pineye.optimizer import validate_pcb_layout
+
 POWER_PIN_RE = re.compile(
     r"^(?:V?CC|VDD[A-Z0-9_]*|AVDD|DVDD|3V3|P3V3|5V|VBUS|VBAT|VIN|VSYS)$",
     re.IGNORECASE,
@@ -354,6 +356,10 @@ def run_placement_heuristics(
     pcb_layout: dict,
 ) -> list[ReviewFinding]:
     """布局后几何合理性启发式检查（去耦电容距离、晶振距离、跨层飞线提醒）。"""
+    validate_pcb_layout(pcb_layout)
+    for comp in pcb_layout["components"]:
+        if any(type(comp.get(k)) not in (int, float) or not math.isfinite(comp[k]) for k in ("x", "y")):
+            raise ValueError("布局评审需要有效的元件中心坐标")
     findings: list[ReviewFinding] = []
     comp_map = {
         str(c.get("designator") or "").strip(): c

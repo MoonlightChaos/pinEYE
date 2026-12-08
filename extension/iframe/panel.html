@@ -377,7 +377,7 @@
         const comps = Object.values(netObj.components || {});
         const findings = [];
         const addFinding = (severity, rule_id, title, designator, pin, expected, actual, hint) => {
-          const key = (rule_id + '_' + designator + '_' + pin).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
+          const key = JSON.stringify([rule_id, designator, pin, actual]);
           const ignored = severity === 'warning' && Boolean(ignores[key]);
           findings.push({ finding_key: key, rule_id, title, severity, designator, pin, expected, actual, hint, ignorable: severity === 'warning', ignored });
         };
@@ -514,7 +514,10 @@
       }
 
       function renderStageResult(data) {
-        const s = data.summary || { score: 100, light: 'GREEN', error_count: 0, warning_count: 0, ignored_count: 0 };
+        const s = data.summary;
+        if (!s || !['RED', 'YELLOW', 'GREEN'].includes(s.light) || !Number.isFinite(s.score)) {
+          throw new Error('评审结果缺少有效评分');
+        }
         const lightTxt = s.light === 'GREEN' ? '🟢 绿灯 PASS' : (s.light === 'YELLOW' ? '🟡 黄灯 需确认' : '🔴 红灯 错误');
         let html = `<div class="score-banner">
           <div class="light-badge light-${s.light}">${lightTxt}</div>
@@ -572,6 +575,7 @@
 
       async function runAction(mode) {
         lastMode = mode;
+        lastReportData = null;
         const buttons = document.querySelectorAll('.action-btn');
         buttons.forEach((b) => (b.disabled = true));
         resultArea.innerHTML = '<div>正在从嘉立创 EDA 只读采集当前工程数据并运行复核，请稍候...</div>';
@@ -589,9 +593,11 @@
             cost: '/api/optimize-cost',
           };
 
-          let data = null;
+          if (mode !== 'placement' && !snap.bomCsv.trim()) throw new Error('未取得本次工程的 BOM');
+          let data;
+          let resp;
           try {
-            const resp = await fetch(config.bridgeUrl.replace(/\/$/, '') + endpointMap[mode], {
+            resp = await fetch(config.bridgeUrl.replace(/\/$/, '') + endpointMap[mode], {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -605,18 +611,23 @@
                 aiConfig: { apiKey: config.aiKey, baseUrl: config.aiBaseUrl, model: config.aiModel },
               }),
             });
-            const j = await resp.json();
-            if (resp.ok && j.ok) data = j;
-          } catch (e) {}
-
-          if (!data) {
+          } catch (networkError) {
+            if (config.rulesYaml.trim() || mode === 'placement' || mode === 'signoff') {
+              throw new Error('本次检查需要完整引擎，请启动 pineye serve 并确认 Bridge 地址');
+            }
             data = runBuiltinFallback(mode, snap);
             await callLLMDirectIfConfigured(mode, data);
+          }
+          if (resp) {
+            const j = await resp.json();
+            if (!resp.ok || !j.ok) throw new Error(j.error || ('Bridge HTTP ' + resp.status));
+            data = j;
           }
 
           lastReportData = data;
           if (mode === 'cost') renderCostResult(data);
           else renderStageResult(data);
+          if (!resp) resultArea.prepend(document.createTextNode('简化离线预览 · Bridge 未连接'));
         } catch (err) {
           resultArea.innerHTML = `<div style="color:var(--red);"><b>执行失败：</b>${escHtml(err && err.message ? err.message : String(err))}</div>`;
         } finally {

@@ -209,12 +209,12 @@ def list_live_sessions(lceda_bin: str = "auto") -> list[LiveSessionInfo]:
     return sessions
 
 
-def _select_live_session(lceda_bin: str, session_id: str | None) -> str:
+def select_live_session(lceda_bin: str, session_id: str | None) -> LiveSessionInfo:
     alive = list_live_sessions(lceda_bin)
     if session_id:
         for item in alive:
             if item.session_id == session_id:
-                return item.session_id
+                return item
         raise ExportError(
             f"未找到活动的 EDA 会话 '{session_id}'，请先运行 `pineye sessions` 确认当前窗口会话 ID。"
         )
@@ -231,7 +231,7 @@ def _select_live_session(lceda_bin: str, session_id: str | None) -> str:
             for s in candidates
         )
         raise ExportError(f"检测到多个活动 EDA 窗口，请通过 --session <sessionId> 指定目标窗口:\n{desc}")
-    return candidates[0].session_id
+    return candidates[0]
 
 
 def export_live_session(
@@ -244,7 +244,10 @@ def export_live_session(
     target_out = Path(out_dir).resolve()
     _check_clean_output_dir(target_out)
     resolved_bin = _resolve_lceda_bin(lceda_bin)
-    target_sid = _select_live_session(resolved_bin, session_id)
+    session = select_live_session(resolved_bin, session_id)
+    target_sid = session.session_id
+    if session.path:
+        protect_output(target_out, [project_source(Path(session.path))])
     target_out.mkdir(parents=True, exist_ok=True)
 
     names = ["netlist.json", "bom.csv"]

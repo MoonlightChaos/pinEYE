@@ -116,7 +116,10 @@ class TestV3Features(unittest.TestCase):
             if f.severity == "warning":
                 add_ignore(ignores_file, f.finding_key, "确认")
 
-        res2 = pre_fab_signoff(net, bom, pcb_layout=pcb, rules=rules, ignores=load_ignores(ignores_file))
+        without_drc = pre_fab_signoff(net, bom, pcb_layout=pcb, rules=rules, ignores=load_ignores(ignores_file))
+        self.assertEqual(without_drc.verdict, "CONDITIONAL_GO")
+        res2 = pre_fab_signoff(net, bom, pcb_layout=pcb, rules=rules, ignores=load_ignores(ignores_file),
+                               sch_drc=[], pcb_drc={"violations": []})
         self.assertEqual(res2.verdict, "GO")
         self.assertEqual(res2.summary.light, "GREEN")
         self.assertEqual(res2.summary.score, 100)
