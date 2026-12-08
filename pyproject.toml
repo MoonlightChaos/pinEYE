@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pineye"
+version = "0.1.0"
+description = "全视之眼 (PinEye) — 面向嘉立创 EDA 专业版的发板/SMT 前原理图设计意图与 BOM 只读校验及引脚优化工具"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+[project.scripts]
+pineye = "pineye.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pineye = ["assets/*.js"]

@@ -1,0 +1,153 @@
+# 全视之眼（PinEye）
+
+> *One Eye to check them all.* — 面向嘉立创 EDA 专业版的打样 / SMT 前原理图设计意图与 BOM 只读复核工具
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](#安装与环境要求)
+[![License](https://img.shields.io/badge/License-MIT-green)](./pyproject.toml)
+
+---
+
+## 一、 场景与痛点
+
+在原理图设计完成到 PCB 打样、SMT 贴片下单之间，常规的电气规则检查（ERC）主要关注“是否悬空、电源是否直连地、类型冲突”等电气连通性，**却很难发现“工程师原本打算怎么接、打算用什么料”的意图偏离**，往往到打样回板、烧录或调试时才暴露：
+
+1. **跨芯片关键引脚接反 / 错脚**：例如主控 `CH32V307` 与联网模组 `ESP8266` 之间的串口 TX/RX 需要逐脚核对，稍有疏忽就会接反或串扰到同一网络；
+2. **改板换料时的“同封装错料”**：封装完全一致（如 `WIFIM-SMD_19P` 或 `LQFP-100`），但 BOM 中的原厂型号（MPN）或立创商城编号（`Cxxxxx`）选错；
+3. **布局后的绕线打结与换层压力**：PCB 初版布局完成后，部分普通控制 GPIO 若调整引脚分配，往往能显著减少飞线交叉。
+
+**全视之眼（PinEye）** 将关键连接、隔离约束、允许料号白名单及可选 PinMux 约束写成**可随工程保存的声明式 YAML 规则**，通过只读流水线补充 EDA 自带 ERC 的盲区。
+
+---
+
+## 二、 核心特性
+
+- **严格只读与原工程零污染**：操作 `.epro2` 或 `.eprj3` 工程时，强制复制至临时沙盒副本并校验运行前后原工程 SHA-256 指纹，绝不改动原原理图、PCB 或 BOM。
+- **两段式解耦架构（`export` + `check`）+ 一键入口（`run`）**：
+  - `export`：驱动嘉立创 EDA 专业版无头 CLI（`lceda-pro`）从工程副本导出标准化网表、BOM 与可选 PCB 布局坐标；
+  - `check`：纯离线读取导出文件与规则 YAML 执行校验，毫秒级完成，无需桌面客户端即可接入 CI；
+  - `run`：在本地一键串联“副本导出 → 规则校验 → 自动清理临时副本”。
+- **确定性与 CI 友好退出码**：
+  - 同一份工程数据 + 同一份规则重复运行，Markdown 报告字节级一致；
+  - 采用 **Fail-Closed** 策略（规则引用的位号、引脚缺失即判失败，不静默跳过）；
+  - 退出码：`0` = 全部通过，`1` = 存在规则失败，`2` = 输入文件/规则语法/EDA 调用等运行错误。
+- **支持串联无源器件链路**：例如 `U1(PA9) -> R25(2->1) -> U12(PB11)`，可在单条规则中通过 `via` 自动拆段校验并精确定位每一段。
+- **V2 布局后引脚优化探索（`optimize-pins`）**：在 `pinmux_constraints` 声明的可交换 GPIO 范围内（电源/地/复位/晶振默认硬锁定），计算真实焊盘坐标的 2D 飞线交叉数、跨层风险与总长，给出**只读**引脚交换建议。
+
+---
+
+## 三、 安装与环境要求
+
+- **Python**：`3.10+`，依赖轻量（仅需 `PyYAML >= 6.0`）
+- **嘉立创 EDA 专业版（仅 `export` / `run` 需要）**：V4.1.70 及以上桌面客户端（确保 `lceda-pro` 在 `PATH` 中；若仅离线运行 `check` 或 `optimize-pins`，无需安装桌面客户端）
+
+```bash
+# 方式 1：开发模式安装为全局 pineye 命令
+pip install -e .
+
+# 方式 2：免安装直接通过 PYTHONPATH 运行
+PYTHONPATH=src python3 -m pineye --help
+```
+
+---
+
+## 四、 快速上手
+
+### 1. 纯离线校验（使用仓库自带的 CUBE 导出快照）
+
+```bash
+PYTHONPATH=src python3 -m pineye check \
+  --netlist examples/cube/baseline/netlist.json \
+  --bom examples/cube/baseline/bom.csv \
+  --rules rules/cube.pineye.yaml \
+  --report /tmp/cube_report.md
+```
+
+### 2. 一键接入嘉立创 EDA 专业版工程副本运行
+
+支持 `.epro2` 归档文件或 `.eprj3` 工程目录（只读副本运行，绝不修改原工程）：
+
+```bash
+PYTHONPATH=src python3 -m pineye run \
+  --project "/path/to/your_project.epro2" \
+  --rules rules/cube.pineye.yaml \
+  --report /tmp/report.md
+```
+
+### 3. 布局后探索可优化引脚（V2 只读建议）
+
+```bash
+# 先导出含 PCB 焊盘坐标的快照
+PYTHONPATH=src python3 -m pineye export \
+  --project "/path/to/your_project.epro2" \
+  --out-dir /tmp/cube_export \
+  --include-pcb
+
+# 运行受 PinMux 约束的引脚优化探索
+PYTHONPATH=src python3 -m pineye optimize-pins \
+  --netlist /tmp/cube_export/netlist.json \
+  --pcb /tmp/cube_export/pcb_layout.json \
+  --rules rules/cube.pineye.yaml \
+  --report /tmp/pin_opt.md
+```
+
+---
+
+## 五、 规则文件说明（`rules/cube.pineye.yaml`）
+
+规则采用 YAML 编写，可随工程放入 Git 版本管理，主要包含 4 个区块：
+
+1. **`connections`**：点对点连接检查（支持 `expected_net`、`forbid_nets`，以及经串联器件的 `via` 分段）。
+2. **`isolated_nets`**：多端点网络隔离检查（检测多个信号是否误并到同一网络）。
+3. **`bom_rules`**：BOM 物料与封装白名单（支持 `allowed_mpns`、`allowed_supplier_parts`、成对约束 `allowed_parts`、`allowed_footprints` 及 `dnp` 不贴片标记）。
+4. **`pinmux_constraints`**（可选，V2 用）：显式声明允许在布局后探索重映射的引脚组（`swappable_pins`）与硬锁定引脚（`locked_pins`）。
+
+完整示例见 [rules/cube.pineye.yaml](./rules/cube.pineye.yaml)。
+
+---
+
+## 六、 CI 集成示例（GitHub Actions）
+
+```yaml
+- name: Run PinEye Schematic & BOM Guard
+  run: |
+    pip install pyyaml
+    PYTHONPATH=src python3 -m pineye check \
+      --netlist examples/cube/baseline/netlist.json \
+      --bom examples/cube/baseline/bom.csv \
+      --rules rules/cube.pineye.yaml \
+      --report pineye_report.md
+```
+
+退出码非 `0` 时 CI 自动阻断并可通过 `pineye_report.md` 查看精确到**位号、引脚、预期值、实际值**的异常明细。
+
+---
+
+## 七、 验证与目录结构
+
+项目使用真实硬件工程 **CUBE（CH32V307 + ESP-WROOM-02D 开源桌面信息屏）** 完成基线与故障注入验收，详见 [ACCEPTANCE.md](./ACCEPTANCE.md)。
+
+```text
+.
+├── README.md
+├── ACCEPTANCE.md                 # CUBE 真实验证与验收说明
+├── SKILL.md                      # AI Agent 调用指南（适配生态集成）
+├── pyproject.toml
+├── rules/
+│   └── cube.pineye.yaml          # CUBE 工程基准规则示例
+├── examples/cube/
+│   ├── baseline/                 # CUBE 真实导出快照（netlist.json / bom.csv / pcb_layout.json）
+│   ├── acceptance_reports/       # 验收生成的基线通过与两个故障失败报告样本
+│   └── pin_optimization_report.md
+├── scripts/
+│   └── run_acceptance.py         # 一键验收脚本（支持 --live-eda 实机导出）
+├── src/pineye/
+│   ├── cli.py
+│   ├── exporter.py               # 副本隔离 + lceda-pro 无头调用 + SHA-256 校验
+│   ├── parsers.py                # JLCEDA JSON 网表 + UTF-16LE/UTF-8 BOM 解析
+│   ├── rules.py                  # YAML 规则解析与校验
+│   ├── checker.py                # 确定性断言引擎
+│   ├── optimizer.py              # V2 布局后 PinMux 约束几何优化
+│   ├── reporter.py               # 确定性 Markdown 报告生成
+│   └── assets/lceda_export.js    # 嘉立创 EDA 官方 API 导出脚本
+└── tests/                        # 单元测试（unittest）
+```

@@ -1,0 +1,113 @@
+# 全视之眼 (PinEye) 示例规则：CUBE 开源桌面信息屏 (CH32V307 + ESP8266)
+# 随工程保存，用于打样与 SMT 下单前的自动化复核
+
+version: 1
+project: "CUBE - CH32 开源桌面信息屏"
+
+connections:
+  # 1. CH32V307 <-> ESP-WROOM-02D 串口与控制脚（直连）
+  - id: ch32_to_esp_rxd
+    name: "CH32V307 PE0 -> ESP8266 RXD"
+    from: { designator: "U1", pin: "97", pin_name: "PE0" }
+    to:   { designator: "U14", pin: "11", pin_name: "RXD" }
+    expected_net: "ESP_RXD"
+    forbid_nets: ["GND", "3V3", "P3V3"]
+
+  - id: ch32_to_esp_txd
+    name: "CH32V307 PE1 -> ESP8266 TXD"
+    from: { designator: "U1", pin: "98", pin_name: "PE1" }
+    to:   { designator: "U14", pin: "12", pin_name: "TXD" }
+    expected_net: "ESP_TXD"
+    forbid_nets: ["GND", "3V3", "P3V3"]
+
+  - id: ch32_to_esp_en
+    name: "CH32V307 PE2 -> ESP8266 EN"
+    from: { designator: "U1", pin: "1", pin_name: "PE2" }
+    to:   { designator: "U14", pin: "2", pin_name: "EN" }
+    expected_net: "ESP_EN"
+    forbid_nets: ["GND"]
+
+  # 2. CH32V307 <-> CH32V305 串口（经串联电阻 R25 / R24 分段校验）
+  - id: ch32_pa9_to_u12_uart_rx
+    name: "CH32V307 PA9(TX) -> R25 -> CH32V305 PB11(RX)"
+    from: { designator: "U1", pin: "68", pin_name: "PA9" }
+    via:
+      - { designator: "R25", in_pin: "2", out_pin: "1" }
+    to:   { designator: "U12", pin: "4", pin_name: "PB11/UART3_RX/I2C2_SDA" }
+    forbid_nets: ["GND", "3V3", "P3V3"]
+
+  - id: ch32_pa10_to_u12_uart_tx
+    name: "CH32V307 PA10(RX) -> R24 -> CH32V305 PB10(TX)"
+    from: { designator: "U1", pin: "69", pin_name: "PA10" }
+    via:
+      - { designator: "R24", in_pin: "2", out_pin: "1" }
+    to:   { designator: "U12", pin: "3", pin_name: "PB10/UART3_TX/I2C2_SCL" }
+    forbid_nets: ["GND", "3V3", "P3V3"]
+
+isolated_nets:
+  - id: esp_uart_and_power_isolation
+    name: "ESP8266 串口 TXD/RXD/EN 与电源/地相互隔离"
+    endpoints:
+      - { designator: "U14", pin: "11", pin_name: "RXD", label: "ESP_RXD" }
+      - { designator: "U14", pin: "12", pin_name: "TXD", label: "ESP_TXD" }
+      - { designator: "U14", pin: "2",  pin_name: "EN",  label: "ESP_EN" }
+      - { designator: "U1",  pin: "10", pin_name: "VSS_5", label: "GND" }
+      - { designator: "U1",  pin: "11", pin_name: "VDD_5", label: "3V3" }
+
+  - id: dual_mcu_uart_isolation
+    name: "CH32V307 与 CH32V305 串口收发隔离"
+    endpoints:
+      - { designator: "U1",  pin: "68", pin_name: "PA9" }
+      - { designator: "U1",  pin: "69", pin_name: "PA10" }
+      - { designator: "U12", pin: "3",  pin_name: "PB10/UART3_TX/I2C2_SCL" }
+      - { designator: "U12", pin: "4",  pin_name: "PB11/UART3_RX/I2C2_SDA" }
+
+bom_rules:
+  - id: bom_u1_mcu
+    name: "主控 CH32V307VCT6 料号与 LQFP-100 封装校验"
+    designators: ["U1"]
+    allowed_parts:
+      - { mpn: "CH32V307VCT6", supplier_part: "C2943979" }
+    allowed_footprints:
+      - "LQFP-100_L14.0-W14.0-P0.50-LS16.0-BL"
+
+  - id: bom_u14_wifi
+    name: "联网模组 ESP-WROOM-02D-N4 料号与封装校验（防同封装错料）"
+    designators: ["U14"]
+    allowed_parts:
+      - { mpn: "ESP-WROOM-02D-N4", supplier_part: "C529584" }
+    allowed_footprints:
+      - "WIFIM-SMD_19P-L18.0-W20.0-P1.50"
+
+  - id: bom_u12_sub_mcu
+    name: "协控 CH32V305FBP6 料号与 TSSOP-20 封装校验"
+    designators: ["U12"]
+    allowed_parts:
+      - { mpn: "CH32V305FBP6", supplier_part: "C5123443" }
+    allowed_footprints:
+      - "TSSOP-20_L6.5-W4.4-P0.65-LS6.4-BL"
+
+  - id: bom_u11_flash
+    name: "SPI Flash MX25L3206EM2I-12G 料号与 SOP-8 封装校验"
+    designators: ["U11"]
+    allowed_parts:
+      - { mpn: "MX25L3206EM2I-12G", supplier_part: "C415880" }
+    allowed_footprints:
+      - "SOP-8_L5.3-W5.3-P1.27-LS8.0-BL"
+
+  - id: bom_u5_pmic
+    name: "电源/接口芯片 CH2003K 料号与 SOT-23-6 封装校验"
+    designators: ["U5"]
+    allowed_parts:
+      - { mpn: "CH2003K", supplier_part: "C55031569" }
+    allowed_footprints:
+      - "SOT-23-6_L2.9-W1.6-P0.95-LS2.9-BL"
+
+pinmux_constraints:
+  # V2 布局后 Pin 优化探索示例：仅允许在 U1 的 Port E 普通 GPIO 引脚 PE2..PE6 (引脚 1..5) 间探索重映射
+  # 电源/地/复位/晶振/固定外设脚未列入，默认硬锁定
+  - id: u1_porte_gpio_group
+    designator: "U1"
+    description: "CH32V307 Port E 普通控制 GPIO (PE2~PE6: ESP_EN/ESP_GPIO/EXT_GPIO3/EXT_GPIO4/LCD_RST)"
+    swappable_pins: ["1", "2", "3", "4", "5"]
+    locked_pins: ["10", "11", "12", "13", "14"]

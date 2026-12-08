@@ -1,0 +1,5502 @@
+{
+  "pcbName": "PCB1",
+  "pcbUuid": "f43fd9cc823d1168",
+  "componentCount": 119,
+  "padCount": 538,
+  "components": [
+    {
+      "primitiveId": "1be1d8f7911d6972",
+      "designator": "C12",
+      "x": 6471.9895,
+      "y": -927.9745,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "1be1d8f7911d6972e14",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6472,
+          "y": -900.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "1be1d8f7911d6972e15",
+          "padNumber": "1",
+          "net": "+5V",
+          "x": 6472,
+          "y": -955.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "cefcf3f6430ceccb",
+      "designator": "C13",
+      "x": 6529.9645,
+      "y": -947.0945,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "cefcf3f6430ceccbe15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6530,
+          "y": -930.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "cefcf3f6430ceccbe16",
+          "padNumber": "1",
+          "net": "+5V",
+          "x": 6530,
+          "y": -963.6,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "71a4231c53b59587",
+      "designator": "C15",
+      "x": 6529.9645,
+      "y": -1022.0945,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "71a4231c53b59587e15",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 6530,
+          "y": -1005.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "71a4231c53b59587e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6530,
+          "y": -1038.6,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "5dbfeeb161e099b6",
+      "designator": "C14",
+      "x": 6471.9895,
+      "y": -1047.9745,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "5dbfeeb161e099b6e14",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 6472,
+          "y": -1020.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5dbfeeb161e099b6e15",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6472,
+          "y": -1075.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "37d2ffd0860ce45f",
+      "designator": "C16",
+      "x": 6791.9895,
+      "y": -1097.9745,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "37d2ffd0860ce45fe14",
+          "padNumber": "2",
+          "net": "$1N9",
+          "x": 6819.5,
+          "y": -1098,
+          "layer": 1
+        },
+        {
+          "primitiveId": "37d2ffd0860ce45fe15",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6764.4,
+          "y": -1098,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "28bea8290ff1a61d",
+      "designator": "C17",
+      "x": 6801.9895,
+      "y": -1037.9745,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "28bea8290ff1a61de15",
+          "padNumber": "2",
+          "net": "$1N9",
+          "x": 6818.5,
+          "y": -1038,
+          "layer": 1
+        },
+        {
+          "primitiveId": "28bea8290ff1a61de16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6785.4,
+          "y": -1038,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "8daefe5d6250ee8e",
+      "designator": "C30",
+      "x": 5600,
+      "y": -815,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "8daefe5d6250ee8ee15",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 5616.5,
+          "y": -815,
+          "layer": 1
+        },
+        {
+          "primitiveId": "8daefe5d6250ee8ee16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 5583.5,
+          "y": -815,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "e9a89aa8b773d6fa",
+      "designator": "CON1",
+      "x": 5630,
+      "y": -615,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "e9a89aa8b773d6fae3",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5680,
+          "y": -590,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e9a89aa8b773d6fae4",
+          "padNumber": "2",
+          "net": "D_SWDIO",
+          "x": 5680,
+          "y": -640,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e9a89aa8b773d6fae5",
+          "padNumber": "3",
+          "net": "NRESET",
+          "x": 5630,
+          "y": -590,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e9a89aa8b773d6fae6",
+          "padNumber": "4",
+          "net": "D_SWCLK",
+          "x": 5630,
+          "y": -640,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e9a89aa8b773d6fae7",
+          "padNumber": "5",
+          "net": "GND",
+          "x": 5580,
+          "y": -590,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e9a89aa8b773d6fae8",
+          "padNumber": "6",
+          "net": "",
+          "x": 5580,
+          "y": -640,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d35132caae55c1d4",
+      "designator": "D4",
+      "x": 4830,
+      "y": -640,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "d35132caae55c1d4e18",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 4761.7,
+          "y": -640,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d35132caae55c1d4e19",
+          "padNumber": "2",
+          "net": "$1N22",
+          "x": 4898.3,
+          "y": -640,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "784705ae31fe851e",
+      "designator": "D5",
+      "x": 5035,
+      "y": -550,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "784705ae31fe851ee12",
+          "padNumber": "2",
+          "net": "$1N22",
+          "x": 4957.8,
+          "y": -550,
+          "layer": 1
+        },
+        {
+          "primitiveId": "784705ae31fe851ee13",
+          "padNumber": "1",
+          "net": "+5V",
+          "x": 5112.2,
+          "y": -550,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "3feb6e0516149cf1",
+      "designator": "LCD1",
+      "x": 8296.8898,
+      "y": -1255,
+      "layer": 2,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "3feb6e0516149cf1e193",
+          "padNumber": "41",
+          "net": "GND",
+          "x": 6746.6,
+          "y": -513.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e194",
+          "padNumber": "40",
+          "net": "GND",
+          "x": 6647.2,
+          "y": -438.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e195",
+          "padNumber": "39",
+          "net": "P3V3",
+          "x": 6647.2,
+          "y": -419.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e196",
+          "padNumber": "38",
+          "net": "GND",
+          "x": 6647.2,
+          "y": -399.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e197",
+          "padNumber": "37",
+          "net": "GND",
+          "x": 6647.2,
+          "y": -379.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e198",
+          "padNumber": "36",
+          "net": "$1N308",
+          "x": 6647.2,
+          "y": -360,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e199",
+          "padNumber": "35",
+          "net": "$1N309",
+          "x": 6647.2,
+          "y": -340.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e200",
+          "padNumber": "34",
+          "net": "$1N310",
+          "x": 6647.2,
+          "y": -320.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e201",
+          "padNumber": "33",
+          "net": "P3V3",
+          "x": 6647.2,
+          "y": -301,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e202",
+          "padNumber": "32",
+          "net": "DB15",
+          "x": 6647.2,
+          "y": -281.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e203",
+          "padNumber": "31",
+          "net": "DB14",
+          "x": 6647.2,
+          "y": -261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e204",
+          "padNumber": "30",
+          "net": "DB13",
+          "x": 6647.2,
+          "y": -241.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e205",
+          "padNumber": "29",
+          "net": "DB12",
+          "x": 6647.2,
+          "y": -222.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e206",
+          "padNumber": "28",
+          "net": "DB11",
+          "x": 6647.2,
+          "y": -202.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e207",
+          "padNumber": "27",
+          "net": "DB10",
+          "x": 6647.2,
+          "y": -182.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e208",
+          "padNumber": "26",
+          "net": "DB9",
+          "x": 6647.2,
+          "y": -163.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e209",
+          "padNumber": "25",
+          "net": "DB8",
+          "x": 6647.2,
+          "y": -143.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e210",
+          "padNumber": "24",
+          "net": "DB7",
+          "x": 6647.2,
+          "y": -123.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e211",
+          "padNumber": "23",
+          "net": "DB6",
+          "x": 6647.2,
+          "y": -104.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e212",
+          "padNumber": "22",
+          "net": "DB5",
+          "x": 6647.2,
+          "y": -84.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e213",
+          "padNumber": "21",
+          "net": "DB4",
+          "x": 6647.2,
+          "y": -64.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e214",
+          "padNumber": "20",
+          "net": "DB3",
+          "x": 6647.2,
+          "y": -45,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e215",
+          "padNumber": "19",
+          "net": "DB2",
+          "x": 6647.2,
+          "y": -25.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e216",
+          "padNumber": "18",
+          "net": "DB1",
+          "x": 6647.2,
+          "y": -5.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e217",
+          "padNumber": "17",
+          "net": "DB0",
+          "x": 6647.2,
+          "y": 14,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e218",
+          "padNumber": "16",
+          "net": "GND",
+          "x": 6647.2,
+          "y": 33.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e219",
+          "padNumber": "15",
+          "net": "LCD_RST",
+          "x": 6647.2,
+          "y": 53.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e220",
+          "padNumber": "14",
+          "net": "",
+          "x": 6647.2,
+          "y": 73,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e221",
+          "padNumber": "13",
+          "net": "",
+          "x": 6647.2,
+          "y": 92.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e222",
+          "padNumber": "12",
+          "net": "LCD_RD",
+          "x": 6647.2,
+          "y": 112.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e223",
+          "padNumber": "11",
+          "net": "LCD_WR",
+          "x": 6647.2,
+          "y": 132,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e224",
+          "padNumber": "10",
+          "net": "LCD_RS",
+          "x": 6647.2,
+          "y": 151.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e225",
+          "padNumber": "9",
+          "net": "LCD_CS",
+          "x": 6647.2,
+          "y": 171.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e226",
+          "padNumber": "8",
+          "net": "FMARK",
+          "x": 6647.2,
+          "y": 191.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e227",
+          "padNumber": "7",
+          "net": "P3V3",
+          "x": 6647.3,
+          "y": 210.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e228",
+          "padNumber": "6",
+          "net": "P3V3",
+          "x": 6647.3,
+          "y": 230.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e229",
+          "padNumber": "5",
+          "net": "GND",
+          "x": 6647.3,
+          "y": 250.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e230",
+          "padNumber": "4",
+          "net": "$1N233",
+          "x": 6647.3,
+          "y": 269.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e231",
+          "padNumber": "3",
+          "net": "$1N232",
+          "x": 6647.3,
+          "y": 289.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e232",
+          "padNumber": "2",
+          "net": "$1N231",
+          "x": 6647.3,
+          "y": 309.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e233",
+          "padNumber": "1",
+          "net": "$1N230",
+          "x": 6647.3,
+          "y": 328.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3feb6e0516149cf1e234",
+          "padNumber": "42",
+          "net": "GND",
+          "x": 6746.6,
+          "y": 403.6,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "0409fb6eaab38d25",
+      "designator": "R5",
+      "x": 6609.9645,
+      "y": -1132.0945,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "0409fb6eaab38d25e12",
+          "padNumber": "2",
+          "net": "$1N9",
+          "x": 6627,
+          "y": -1132.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "0409fb6eaab38d25e13",
+          "padNumber": "1",
+          "net": "$1N10",
+          "x": 6592.9,
+          "y": -1132.1,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "11ab58c45c30994c",
+      "designator": "R7",
+      "x": 6544.9645,
+      "y": -1112.0945,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "11ab58c45c30994ce12",
+          "padNumber": "2",
+          "net": "$1N10",
+          "x": 6545,
+          "y": -1129.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "11ab58c45c30994ce13",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6545,
+          "y": -1095.1,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "8cd0a666c4aee810",
+      "designator": "U5",
+      "x": 6639.9645,
+      "y": -997.0945,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "8cd0a666c4aee810e15",
+          "padNumber": "6",
+          "net": "$1N10",
+          "x": 6594.7,
+          "y": -1034.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "8cd0a666c4aee810e16",
+          "padNumber": "5",
+          "net": "3V3",
+          "x": 6594.7,
+          "y": -997.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "8cd0a666c4aee810e17",
+          "padNumber": "4",
+          "net": "+5V",
+          "x": 6594.7,
+          "y": -959.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "8cd0a666c4aee810e18",
+          "padNumber": "3",
+          "net": "$1N8",
+          "x": 6685.2,
+          "y": -959.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "8cd0a666c4aee810e19",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6685.2,
+          "y": -997.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "8cd0a666c4aee810e20",
+          "padNumber": "1",
+          "net": "",
+          "x": 6685.2,
+          "y": -1034.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "2ac8ad6b3583e6d1",
+      "designator": "U12",
+      "x": 5815,
+      "y": -855,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e5",
+          "padNumber": "1",
+          "net": "NRESET",
+          "x": 5928,
+          "y": -970.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e6",
+          "padNumber": "2",
+          "net": "",
+          "x": 5928,
+          "y": -944.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e7",
+          "padNumber": "3",
+          "net": "UART_TX",
+          "x": 5928,
+          "y": -919,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e8",
+          "padNumber": "4",
+          "net": "UART_RX",
+          "x": 5928,
+          "y": -893.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e9",
+          "padNumber": "5",
+          "net": "",
+          "x": 5928,
+          "y": -867.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e10",
+          "padNumber": "6",
+          "net": "D_SWCLK",
+          "x": 5928,
+          "y": -842.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e11",
+          "padNumber": "7",
+          "net": "",
+          "x": 5928,
+          "y": -816.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e12",
+          "padNumber": "8",
+          "net": "",
+          "x": 5928,
+          "y": -791,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e13",
+          "padNumber": "9",
+          "net": "PC6",
+          "x": 5928,
+          "y": -765.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e14",
+          "padNumber": "10",
+          "net": "IAP",
+          "x": 5928,
+          "y": -739.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e15",
+          "padNumber": "20",
+          "net": "OSC_OUT",
+          "x": 5702,
+          "y": -970.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e16",
+          "padNumber": "19",
+          "net": "OSC_IN",
+          "x": 5702,
+          "y": -944.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e17",
+          "padNumber": "18",
+          "net": "GND",
+          "x": 5702,
+          "y": -919,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e18",
+          "padNumber": "17",
+          "net": "DP1.1",
+          "x": 5702,
+          "y": -893.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e19",
+          "padNumber": "16",
+          "net": "DN1.1",
+          "x": 5702,
+          "y": -867.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e20",
+          "padNumber": "15",
+          "net": "D_SWCLK",
+          "x": 5702,
+          "y": -842.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e21",
+          "padNumber": "14",
+          "net": "3V3",
+          "x": 5702,
+          "y": -816.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e22",
+          "padNumber": "13",
+          "net": "D_SWDIO",
+          "x": 5702,
+          "y": -791,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e23",
+          "padNumber": "12",
+          "net": "LED",
+          "x": 5702,
+          "y": -765.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ac8ad6b3583e6d1e24",
+          "padNumber": "11",
+          "net": "D_RST",
+          "x": 5702,
+          "y": -739.8,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "5bf8be9b107018a4",
+      "designator": "U8",
+      "x": 4830,
+      "y": -550,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "5bf8be9b107018a4e3",
+          "padNumber": "1",
+          "net": "VBUS1",
+          "x": 4773.1,
+          "y": -550,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5bf8be9b107018a4e4",
+          "padNumber": "2",
+          "net": "$1N22",
+          "x": 4886.9,
+          "y": -550,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "64fa4efef742ff76",
+      "designator": "C1",
+      "x": 6355,
+      "y": 310,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "64fa4efef742ff76e15",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 6355,
+          "y": 293.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "64fa4efef742ff76e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6355,
+          "y": 326.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "e171b067385724bd",
+      "designator": "C31",
+      "x": 5445,
+      "y": -960,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "e171b067385724bde15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5445,
+          "y": -976.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e171b067385724bde16",
+          "padNumber": "1",
+          "net": "OSC_IN",
+          "x": 5445,
+          "y": -943.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "814dc7e49ac013de",
+      "designator": "C32",
+      "x": 5560,
+      "y": -1085,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "814dc7e49ac013dee15",
+          "padNumber": "2",
+          "net": "OSC_OUT",
+          "x": 5576.5,
+          "y": -1085,
+          "layer": 1
+        },
+        {
+          "primitiveId": "814dc7e49ac013dee16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 5543.5,
+          "y": -1085,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d2910629e75e378c",
+      "designator": "C11",
+      "x": 6205,
+      "y": -480,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "d2910629e75e378ce15",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 6205,
+          "y": -463.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d2910629e75e378ce16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6205,
+          "y": -496.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "05d665f14cfa8dc8",
+      "designator": "C21",
+      "x": 5530,
+      "y": -285,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "05d665f14cfa8dc8e15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5513.5,
+          "y": -285,
+          "layer": 1
+        },
+        {
+          "primitiveId": "05d665f14cfa8dc8e16",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5546.5,
+          "y": -285,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "6827d429df2cb0f9",
+      "designator": "C10",
+      "x": 5545,
+      "y": 190,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "6827d429df2cb0f9e15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5545,
+          "y": 206.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "6827d429df2cb0f9e16",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5545,
+          "y": 173.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "21472c25c3258f1a",
+      "designator": "C3",
+      "x": 6045,
+      "y": 410,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "21472c25c3258f1ae15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6045,
+          "y": 426.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "21472c25c3258f1ae16",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 6045,
+          "y": 393.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "9adebe7d89465d1d",
+      "designator": "C22",
+      "x": 6000,
+      "y": 410,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "9adebe7d89465d1de15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6000,
+          "y": 393.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9adebe7d89465d1de16",
+          "padNumber": "1",
+          "net": "X_IN",
+          "x": 6000,
+          "y": 426.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "c2ab560b99d6909a",
+      "designator": "C24",
+      "x": 5800,
+      "y": 405,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "c2ab560b99d6909ae15",
+          "padNumber": "2",
+          "net": "X_OUT",
+          "x": 5800,
+          "y": 388.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "c2ab560b99d6909ae16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 5800,
+          "y": 421.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f5c573b2de0b98fe",
+      "designator": "C8",
+      "x": 5692.5,
+      "y": 382.5,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "f5c573b2de0b98fee15",
+          "padNumber": "2",
+          "net": "$1N199",
+          "x": 5709,
+          "y": 382.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f5c573b2de0b98fee16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 5676,
+          "y": 382.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "e99a3a639004d9c6",
+      "designator": "C9",
+      "x": 5490,
+      "y": 210,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "e99a3a639004d9c6e14",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5490,
+          "y": 237.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e99a3a639004d9c6e15",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5490,
+          "y": 182.4,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "366d5203773f7704",
+      "designator": "C2",
+      "x": 6275,
+      "y": 410,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "366d5203773f7704e15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6275,
+          "y": 426.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "366d5203773f7704e16",
+          "padNumber": "1",
+          "net": "$1N179",
+          "x": 6275,
+          "y": 393.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "9d53b4aaca4948e5",
+      "designator": "C25",
+      "x": 5755,
+      "y": 405,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "9d53b4aaca4948e5e15",
+          "padNumber": "2",
+          "net": "D_RST",
+          "x": 5755,
+          "y": 388.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9d53b4aaca4948e5e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 5755,
+          "y": 421.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "bc887e20350e9aca",
+      "designator": "C27",
+      "x": 5400,
+      "y": 860,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "bc887e20350e9acae15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5400,
+          "y": 876.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "bc887e20350e9acae16",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5400,
+          "y": 843.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "89a1686b8c948952",
+      "designator": "C28",
+      "x": 5355,
+      "y": 860,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "89a1686b8c948952e15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5355,
+          "y": 876.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "89a1686b8c948952e16",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5355,
+          "y": 843.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "dbe6813530985eeb",
+      "designator": "C6",
+      "x": 6455,
+      "y": 190,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "dbe6813530985eebe14",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 6455,
+          "y": 217.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dbe6813530985eebe15",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6455,
+          "y": 162.4,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d6479c0dd93088c4",
+      "designator": "C5",
+      "x": 6555,
+      "y": 190,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "d6479c0dd93088c4e15",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 6555,
+          "y": 206.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d6479c0dd93088c4e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6555,
+          "y": 173.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "583a9d6e53f42389",
+      "designator": "C4",
+      "x": 6510,
+      "y": 190,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "583a9d6e53f42389e15",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 6510,
+          "y": 206.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "583a9d6e53f42389e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6510,
+          "y": 173.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "ec2e264053611f89",
+      "designator": "C19",
+      "x": 6520,
+      "y": -260,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "ec2e264053611f89e15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6520,
+          "y": -243.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ec2e264053611f89e16",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 6520,
+          "y": -276.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f9a4ff599dad67af",
+      "designator": "C20",
+      "x": 6465,
+      "y": -240,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "f9a4ff599dad67afe14",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6465,
+          "y": -212.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f9a4ff599dad67afe15",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 6465,
+          "y": -267.6,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "0ab609662d02dd0c",
+      "designator": "C7",
+      "x": 5692.5,
+      "y": 427.5,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "0ab609662d02dd0ce15",
+          "padNumber": "2",
+          "net": "$1N199",
+          "x": 5709,
+          "y": 427.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "0ab609662d02dd0ce16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 5676,
+          "y": 427.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "82adfef24c174a1a",
+      "designator": "D6",
+      "x": 4980,
+      "y": -355,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "82adfef24c174a1ae7",
+          "padNumber": "1",
+          "net": "DN1",
+          "x": 4934.8,
+          "y": -317.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "82adfef24c174a1ae8",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4934.8,
+          "y": -355,
+          "layer": 1
+        },
+        {
+          "primitiveId": "82adfef24c174a1ae9",
+          "padNumber": "3",
+          "net": "DP1",
+          "x": 4934.8,
+          "y": -392.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "82adfef24c174a1ae10",
+          "padNumber": "4",
+          "net": "DP1.1",
+          "x": 5025.2,
+          "y": -392.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "82adfef24c174a1ae11",
+          "padNumber": "5",
+          "net": "+5V",
+          "x": 5025.2,
+          "y": -355,
+          "layer": 1
+        },
+        {
+          "primitiveId": "82adfef24c174a1ae12",
+          "padNumber": "6",
+          "net": "DN1.1",
+          "x": 5025.2,
+          "y": -317.6,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "0c87276e5060a7ec",
+      "designator": "D1",
+      "x": 4860,
+      "y": -1170,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "0c87276e5060a7ece18",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 4791.7,
+          "y": -1170,
+          "layer": 1
+        },
+        {
+          "primitiveId": "0c87276e5060a7ece19",
+          "padNumber": "2",
+          "net": "$1N128",
+          "x": 4928.3,
+          "y": -1170,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "3769c068712b26f4",
+      "designator": "D3",
+      "x": 4980,
+      "y": -885,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "3769c068712b26f4e7",
+          "padNumber": "1",
+          "net": "DN2",
+          "x": 4934.8,
+          "y": -847.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3769c068712b26f4e8",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4934.8,
+          "y": -885,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3769c068712b26f4e9",
+          "padNumber": "3",
+          "net": "DP2",
+          "x": 4934.8,
+          "y": -922.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3769c068712b26f4e10",
+          "padNumber": "4",
+          "net": "DP2.1",
+          "x": 5025.2,
+          "y": -922.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3769c068712b26f4e11",
+          "padNumber": "5",
+          "net": "+5V",
+          "x": 5025.2,
+          "y": -885,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3769c068712b26f4e12",
+          "padNumber": "6",
+          "net": "DN2.1",
+          "x": 5025.2,
+          "y": -847.6,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "101acad8e1643b8d",
+      "designator": "D2",
+      "x": 5065,
+      "y": -1075,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "101acad8e1643b8de12",
+          "padNumber": "2",
+          "net": "$1N128",
+          "x": 4987.8,
+          "y": -1075,
+          "layer": 1
+        },
+        {
+          "primitiveId": "101acad8e1643b8de13",
+          "padNumber": "1",
+          "net": "+5V",
+          "x": 5142.2,
+          "y": -1075,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "7a831ae3b025b618",
+      "designator": "L1",
+      "x": 5710,
+      "y": 510,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "7a831ae3b025b618e7",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5710,
+          "y": 537.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "7a831ae3b025b618e8",
+          "padNumber": "2",
+          "net": "$1N199",
+          "x": 5710,
+          "y": 482.4,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "41bf033e63dd6fce",
+      "designator": "LED1",
+      "x": 5520,
+      "y": -725,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "41bf033e63dd6fcee21",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 5490.5,
+          "y": -725,
+          "layer": 1
+        },
+        {
+          "primitiveId": "41bf033e63dd6fcee22",
+          "padNumber": "1",
+          "net": "$1N93",
+          "x": 5549.5,
+          "y": -725,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "e68e126af9787a71",
+      "designator": "R10",
+      "x": 4940,
+      "y": -445,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "e68e126af9787a71e12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4957,
+          "y": -445,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e68e126af9787a71e13",
+          "padNumber": "1",
+          "net": "$1N160",
+          "x": 4923,
+          "y": -445,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "5848d1659e02f021",
+      "designator": "R11",
+      "x": 4945,
+      "y": -265,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "5848d1659e02f021e12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4962,
+          "y": -265,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5848d1659e02f021e13",
+          "padNumber": "1",
+          "net": "$1N159",
+          "x": 4928,
+          "y": -265,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "93e40c53e91df8fe",
+      "designator": "R6",
+      "x": 5530,
+      "y": -35,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "93e40c53e91df8fee12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5513,
+          "y": -35,
+          "layer": 1
+        },
+        {
+          "primitiveId": "93e40c53e91df8fee13",
+          "padNumber": "1",
+          "net": "$1N209",
+          "x": 5547,
+          "y": -35,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d0ecd20068a05dbf",
+      "designator": "R22",
+      "x": 5607.960000000001,
+      "y": -742.04,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "d0ecd20068a05dbfe12",
+          "padNumber": "2",
+          "net": "LED",
+          "x": 5608,
+          "y": -759.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d0ecd20068a05dbfe13",
+          "padNumber": "1",
+          "net": "$1N93",
+          "x": 5608,
+          "y": -725,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "73ebbba9a2a9c9ba",
+      "designator": "R23",
+      "x": 5900,
+      "y": -695,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "73ebbba9a2a9c9bae12",
+          "padNumber": "2",
+          "net": "IAP",
+          "x": 5883,
+          "y": -695,
+          "layer": 1
+        },
+        {
+          "primitiveId": "73ebbba9a2a9c9bae13",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5917,
+          "y": -695,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "10970498a248cc13",
+      "designator": "R24",
+      "x": 6047.5,
+      "y": -932.5,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "10970498a248cc13e12",
+          "padNumber": "2",
+          "net": "MCU_RX",
+          "x": 6064.5,
+          "y": -932.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "10970498a248cc13e13",
+          "padNumber": "1",
+          "net": "UART_TX",
+          "x": 6030.5,
+          "y": -932.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "86c0ad93ce8d914a",
+      "designator": "R25",
+      "x": 6047.5,
+      "y": -887.5,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "86c0ad93ce8d914ae12",
+          "padNumber": "2",
+          "net": "MCU_TX",
+          "x": 6064.5,
+          "y": -887.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "86c0ad93ce8d914ae13",
+          "padNumber": "1",
+          "net": "UART_RX",
+          "x": 6030.5,
+          "y": -887.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "ec0c9c34c72fca76",
+      "designator": "R26",
+      "x": 6045,
+      "y": -840,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "ec0c9c34c72fca76e12",
+          "padNumber": "2",
+          "net": "MCU_SWCLK",
+          "x": 6062,
+          "y": -840,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ec0c9c34c72fca76e13",
+          "padNumber": "1",
+          "net": "D_SWCLK",
+          "x": 6028,
+          "y": -840,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "03893d5bcb13a718",
+      "designator": "R33",
+      "x": 5805,
+      "y": -630,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "03893d5bcb13a718e12",
+          "padNumber": "2",
+          "net": "MCU_SWDIO",
+          "x": 5805,
+          "y": -613,
+          "layer": 1
+        },
+        {
+          "primitiveId": "03893d5bcb13a718e13",
+          "padNumber": "1",
+          "net": "D_SWDIO",
+          "x": 5805,
+          "y": -647,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d58744cee1a31765",
+      "designator": "R21",
+      "x": 5820,
+      "y": -695,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "d58744cee1a31765e12",
+          "padNumber": "2",
+          "net": "D_SWDIO",
+          "x": 5803,
+          "y": -695,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d58744cee1a31765e13",
+          "padNumber": "1",
+          "net": "PC6",
+          "x": 5837,
+          "y": -695,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "64e33c39ac385e19",
+      "designator": "R1",
+      "x": 6310,
+      "y": 310,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "64e33c39ac385e19e12",
+          "padNumber": "2",
+          "net": "$1N210",
+          "x": 6310,
+          "y": 293,
+          "layer": 1
+        },
+        {
+          "primitiveId": "64e33c39ac385e19e13",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6310,
+          "y": 327,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "2c937605949761a2",
+      "designator": "R2",
+      "x": 4930,
+      "y": -975,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "2c937605949761a2e12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4947,
+          "y": -975,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2c937605949761a2e13",
+          "padNumber": "1",
+          "net": "$1N149",
+          "x": 4913,
+          "y": -975,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "077520302722648d",
+      "designator": "R3",
+      "x": 4930,
+      "y": -795,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "077520302722648de12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4947,
+          "y": -795,
+          "layer": 1
+        },
+        {
+          "primitiveId": "077520302722648de13",
+          "padNumber": "1",
+          "net": "$1N150",
+          "x": 4913,
+          "y": -795,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f99abc4d570ae349",
+      "designator": "R4",
+      "x": 6560,
+      "y": 35,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "f99abc4d570ae349e12",
+          "padNumber": "2",
+          "net": "LCD_RST",
+          "x": 6560,
+          "y": 18,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f99abc4d570ae349e13",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 6560,
+          "y": 52,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f415a89e4a0388b1",
+      "designator": "R15",
+      "x": 5420.8465,
+      "y": 797.8773,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "f415a89e4a0388b1e12",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 5403.8,
+          "y": 797.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f415a89e4a0388b1e13",
+          "padNumber": "1",
+          "net": "$1N289",
+          "x": 5437.9,
+          "y": 797.9,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "944b63984852b194",
+      "designator": "R14",
+      "x": 5495,
+      "y": 315,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "944b63984852b194e12",
+          "padNumber": "2",
+          "net": "$1N292",
+          "x": 5495,
+          "y": 332,
+          "layer": 1
+        },
+        {
+          "primitiveId": "944b63984852b194e13",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5495,
+          "y": 298,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "0ed45a48cde7f9f8",
+      "designator": "R9",
+      "x": 6440,
+      "y": -565,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "0ed45a48cde7f9f8e12",
+          "padNumber": "2",
+          "net": "$1N314",
+          "x": 6457,
+          "y": -565,
+          "layer": 1
+        },
+        {
+          "primitiveId": "0ed45a48cde7f9f8e13",
+          "padNumber": "1",
+          "net": "LCD_BL",
+          "x": 6423,
+          "y": -565,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "62dab09f3f170193",
+      "designator": "R8",
+      "x": 6520,
+      "y": -565,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "62dab09f3f170193e12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6537,
+          "y": -565,
+          "layer": 1
+        },
+        {
+          "primitiveId": "62dab09f3f170193e13",
+          "padNumber": "1",
+          "net": "$1N314",
+          "x": 6503,
+          "y": -565,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "5078cce985c017ee",
+      "designator": "RN2",
+      "x": 6500,
+      "y": -350,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "5078cce985c017eee17",
+          "padNumber": "1",
+          "net": "$1N310",
+          "x": 6516.8,
+          "y": -320.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5078cce985c017eee18",
+          "padNumber": "2",
+          "net": "$1N309",
+          "x": 6516.8,
+          "y": -340.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5078cce985c017eee19",
+          "padNumber": "3",
+          "net": "$1N308",
+          "x": 6516.8,
+          "y": -359.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5078cce985c017eee20",
+          "padNumber": "4",
+          "net": "",
+          "x": 6516.8,
+          "y": -379.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5078cce985c017eee21",
+          "padNumber": "8",
+          "net": "$1N312",
+          "x": 6483.2,
+          "y": -320.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5078cce985c017eee22",
+          "padNumber": "7",
+          "net": "$1N312",
+          "x": 6483.2,
+          "y": -340.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5078cce985c017eee23",
+          "padNumber": "6",
+          "net": "$1N312",
+          "x": 6483.2,
+          "y": -359.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5078cce985c017eee24",
+          "padNumber": "5",
+          "net": "",
+          "x": 6483.2,
+          "y": -379.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "c6e77b1609f2b6f4",
+      "designator": "U4",
+      "x": 4860,
+      "y": -1080,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "c6e77b1609f2b6f4e3",
+          "padNumber": "1",
+          "net": "VBUS2",
+          "x": 4803.1,
+          "y": -1080,
+          "layer": 1
+        },
+        {
+          "primitiveId": "c6e77b1609f2b6f4e4",
+          "padNumber": "2",
+          "net": "$1N128",
+          "x": 4916.9,
+          "y": -1080,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "e69653f58fc9e532",
+      "designator": "U2",
+      "x": 4610,
+      "y": -885,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "e69653f58fc9e532e37",
+          "padNumber": "B1A12",
+          "net": "GND",
+          "x": 4704.5,
+          "y": -1011,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e38",
+          "padNumber": "B4A9",
+          "net": "VBUS2",
+          "x": 4704.5,
+          "y": -979.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e39",
+          "padNumber": "B5",
+          "net": "$1N149",
+          "x": 4704.5,
+          "y": -953.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e40",
+          "padNumber": "A8",
+          "net": "",
+          "x": 4704.5,
+          "y": -934.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e41",
+          "padNumber": "B6",
+          "net": "DP2",
+          "x": 4704.5,
+          "y": -914.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e42",
+          "padNumber": "A7",
+          "net": "DN2",
+          "x": 4704.5,
+          "y": -894.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e43",
+          "padNumber": "A6",
+          "net": "DP2",
+          "x": 4704.5,
+          "y": -875.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e44",
+          "padNumber": "B7",
+          "net": "DN2",
+          "x": 4704.5,
+          "y": -855.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e45",
+          "padNumber": "A5",
+          "net": "$1N150",
+          "x": 4704.5,
+          "y": -835.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e46",
+          "padNumber": "B8",
+          "net": "",
+          "x": 4704.5,
+          "y": -816.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e47",
+          "padNumber": "A4B9",
+          "net": "VBUS2",
+          "x": 4704.5,
+          "y": -790.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e48",
+          "padNumber": "A1B12",
+          "net": "GND",
+          "x": 4704.5,
+          "y": -759,
+          "layer": 1
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e56",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 4680.1,
+          "y": -714.9,
+          "layer": 12
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e57",
+          "padNumber": "4",
+          "net": "GND",
+          "x": 4515.5,
+          "y": -714.9,
+          "layer": 12
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e58",
+          "padNumber": "3",
+          "net": "GND",
+          "x": 4515.5,
+          "y": -1055.1,
+          "layer": 12
+        },
+        {
+          "primitiveId": "e69653f58fc9e532e59",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4680.1,
+          "y": -1055.1,
+          "layer": 12
+        }
+      ]
+    },
+    {
+      "primitiveId": "4e52213db3056438",
+      "designator": "U7",
+      "x": 4610,
+      "y": -335,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "4e52213db3056438e37",
+          "padNumber": "B1A12",
+          "net": "GND",
+          "x": 4704.5,
+          "y": -461,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e38",
+          "padNumber": "B4A9",
+          "net": "VBUS1",
+          "x": 4704.5,
+          "y": -429.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e39",
+          "padNumber": "B5",
+          "net": "$1N160",
+          "x": 4704.5,
+          "y": -403.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e40",
+          "padNumber": "A8",
+          "net": "",
+          "x": 4704.5,
+          "y": -384.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e41",
+          "padNumber": "B6",
+          "net": "DP1",
+          "x": 4704.5,
+          "y": -364.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e42",
+          "padNumber": "A7",
+          "net": "DN1",
+          "x": 4704.5,
+          "y": -344.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e43",
+          "padNumber": "A6",
+          "net": "DP1",
+          "x": 4704.5,
+          "y": -325.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e44",
+          "padNumber": "B7",
+          "net": "DN1",
+          "x": 4704.5,
+          "y": -305.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e45",
+          "padNumber": "A5",
+          "net": "$1N159",
+          "x": 4704.5,
+          "y": -285.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e46",
+          "padNumber": "B8",
+          "net": "",
+          "x": 4704.5,
+          "y": -266.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e47",
+          "padNumber": "A4B9",
+          "net": "VBUS1",
+          "x": 4704.5,
+          "y": -240.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e48",
+          "padNumber": "A1B12",
+          "net": "GND",
+          "x": 4704.5,
+          "y": -209,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4e52213db3056438e56",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 4680.1,
+          "y": -164.9,
+          "layer": 12
+        },
+        {
+          "primitiveId": "4e52213db3056438e57",
+          "padNumber": "4",
+          "net": "GND",
+          "x": 4515.5,
+          "y": -164.9,
+          "layer": 12
+        },
+        {
+          "primitiveId": "4e52213db3056438e58",
+          "padNumber": "3",
+          "net": "GND",
+          "x": 4515.5,
+          "y": -505.1,
+          "layer": 12
+        },
+        {
+          "primitiveId": "4e52213db3056438e59",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 4680.1,
+          "y": -505.1,
+          "layer": 12
+        }
+      ]
+    },
+    {
+      "primitiveId": "dd4681a2648e824c",
+      "designator": "U11",
+      "x": 5468.4645,
+      "y": 567.8773,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "dd4681a2648e824ce25",
+          "padNumber": "1",
+          "net": "FL_CS",
+          "x": 5393.5,
+          "y": 428.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dd4681a2648e824ce26",
+          "padNumber": "2",
+          "net": "FL_MISO",
+          "x": 5443.5,
+          "y": 428.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dd4681a2648e824ce27",
+          "padNumber": "3",
+          "net": "$1N292",
+          "x": 5493.5,
+          "y": 428.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dd4681a2648e824ce28",
+          "padNumber": "4",
+          "net": "GND",
+          "x": 5543.5,
+          "y": 428.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dd4681a2648e824ce29",
+          "padNumber": "8",
+          "net": "3V3",
+          "x": 5393.5,
+          "y": 707.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dd4681a2648e824ce30",
+          "padNumber": "7",
+          "net": "$1N289",
+          "x": 5443.5,
+          "y": 707.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dd4681a2648e824ce31",
+          "padNumber": "6",
+          "net": "FL_CLK",
+          "x": 5493.5,
+          "y": 707.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "dd4681a2648e824ce32",
+          "padNumber": "5",
+          "net": "FL_MOSI",
+          "x": 5543.5,
+          "y": 707.3,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f53d453adcb77369",
+      "designator": "X3",
+      "x": 5545,
+      "y": -980,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "f53d453adcb77369e13",
+          "padNumber": "1",
+          "net": "OSC_IN",
+          "x": 5511.5,
+          "y": -936.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f53d453adcb77369e14",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5511.5,
+          "y": -1023.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f53d453adcb77369e15",
+          "padNumber": "3",
+          "net": "OSC_OUT",
+          "x": 5578.5,
+          "y": -1023.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f53d453adcb77369e16",
+          "padNumber": "4",
+          "net": "GND",
+          "x": 5578.5,
+          "y": -936.7,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "29df23ff1ab98ef2",
+      "designator": "BUZZER1",
+      "x": 8044.1235,
+      "y": -127.9377,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "29df23ff1ab98ef2e9",
+          "padNumber": "2",
+          "net": "$1N422",
+          "x": 8044.1,
+          "y": -293.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "29df23ff1ab98ef2e10",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 8044.1,
+          "y": 37.4,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "c7fceb31fd39a3e5",
+      "designator": "C18",
+      "x": 6609.9645,
+      "y": -1087.0945,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "c7fceb31fd39a3e5e15",
+          "padNumber": "2",
+          "net": "$1N9",
+          "x": 6626.5,
+          "y": -1087.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "c7fceb31fd39a3e5e16",
+          "padNumber": "1",
+          "net": "$1N10",
+          "x": 6593.4,
+          "y": -1087.1,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "95f59a63047c45c0",
+      "designator": "C23",
+      "x": 6230,
+      "y": 410,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "95f59a63047c45c0e15",
+          "padNumber": "2",
+          "net": "RTC_IN",
+          "x": 6230,
+          "y": 393.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "95f59a63047c45c0e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6230,
+          "y": 426.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "8ad4b81ea3837169",
+      "designator": "C26",
+      "x": 6090,
+      "y": 410,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "8ad4b81ea3837169e15",
+          "padNumber": "2",
+          "net": "RTC_OUT",
+          "x": 6090,
+          "y": 393.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "8ad4b81ea3837169e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6090,
+          "y": 426.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "b0d17c2ff7162935",
+      "designator": "C29",
+      "x": 7435,
+      "y": 1080,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "b0d17c2ff7162935e15",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 7451.5,
+          "y": 1080,
+          "layer": 1
+        },
+        {
+          "primitiveId": "b0d17c2ff7162935e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 7418.5,
+          "y": 1080,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "87885b4114948c66",
+      "designator": "C33",
+      "x": 6956.9611,
+      "y": 1006.8206,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "87885b4114948c66e14",
+          "padNumber": "2",
+          "net": "ADC_LIGHT",
+          "x": 6984.5,
+          "y": 1006.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "87885b4114948c66e15",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 6929.4,
+          "y": 1006.8,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f4f616f97c204195",
+      "designator": "C34",
+      "x": 7672.834000000001,
+      "y": -875,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "f4f616f97c204195e14",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7700.4,
+          "y": -875,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f4f616f97c204195e15",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 7645.3,
+          "y": -875,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "3d9fe7a30e5c1f44",
+      "designator": "C35",
+      "x": 7672.834000000001,
+      "y": -935,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "3d9fe7a30e5c1f44e14",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 7645.3,
+          "y": -935,
+          "layer": 1
+        },
+        {
+          "primitiveId": "3d9fe7a30e5c1f44e15",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 7700.4,
+          "y": -935,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "ddd1bd8740ccaa17",
+      "designator": "CARD1",
+      "x": 8017.834000000001,
+      "y": -830,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "ddd1bd8740ccaa17e27",
+          "padNumber": "8",
+          "net": "TF_DAT1",
+          "x": 7809.2,
+          "y": -1044.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e28",
+          "padNumber": "7",
+          "net": "TF_DAT0",
+          "x": 7809.2,
+          "y": -1001.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e29",
+          "padNumber": "6",
+          "net": "GND",
+          "x": 7809.2,
+          "y": -957.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e30",
+          "padNumber": "5",
+          "net": "TF_CLK",
+          "x": 7809.2,
+          "y": -914.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e31",
+          "padNumber": "4",
+          "net": "P3V3",
+          "x": 7809.2,
+          "y": -871.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e32",
+          "padNumber": "3",
+          "net": "TF_CMD",
+          "x": 7809.2,
+          "y": -828,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e33",
+          "padNumber": "2",
+          "net": "TF_DAT3",
+          "x": 7809.2,
+          "y": -784.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e34",
+          "padNumber": "1",
+          "net": "TF_DAT2",
+          "x": 7809.2,
+          "y": -741.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e35",
+          "padNumber": "CD",
+          "net": "TF_CD",
+          "x": 7809.2,
+          "y": -1087.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e36",
+          "padNumber": "10",
+          "net": "GND",
+          "x": 7848.5,
+          "y": -1135.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e37",
+          "padNumber": "11",
+          "net": "GND",
+          "x": 8226.5,
+          "y": -1135.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e38",
+          "padNumber": "12",
+          "net": "GND",
+          "x": 8226.5,
+          "y": -524.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ddd1bd8740ccaa17e39",
+          "padNumber": "13",
+          "net": "GND",
+          "x": 7848.5,
+          "y": -560.3,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "fef92aaf07a6d66f",
+      "designator": "D7",
+      "x": 7780,
+      "y": 10,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "fef92aaf07a6d66fe12",
+          "padNumber": "2",
+          "net": "$1N422",
+          "x": 7780,
+          "y": -67.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "fef92aaf07a6d66fe13",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 7780,
+          "y": 87.2,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "b547b61cfecc74bd",
+      "designator": "L2",
+      "x": 6935,
+      "y": -1130,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "b547b61cfecc74bde5",
+          "padNumber": "1",
+          "net": "$1N9",
+          "x": 6875.9,
+          "y": -1130,
+          "layer": 1
+        },
+        {
+          "primitiveId": "b547b61cfecc74bde6",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 6994.1,
+          "y": -1130,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "9a5a76b668d3626e",
+      "designator": "Q1",
+      "x": 6495,
+      "y": -465,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "9a5a76b668d3626ee9",
+          "padNumber": "1",
+          "net": "$1N314",
+          "x": 6457.6,
+          "y": -504.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9a5a76b668d3626ee10",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6532.4,
+          "y": -504.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9a5a76b668d3626ee11",
+          "padNumber": "3",
+          "net": "$1N312",
+          "x": 6495,
+          "y": -425.6,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "2aa42eb602a6e46f",
+      "designator": "Q2",
+      "x": 7779.0815,
+      "y": -171.3477,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "2aa42eb602a6e46fe9",
+          "padNumber": "1",
+          "net": "$1N414",
+          "x": 7818.5,
+          "y": -208.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2aa42eb602a6e46fe10",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 7818.5,
+          "y": -133.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2aa42eb602a6e46fe11",
+          "padNumber": "3",
+          "net": "$1N422",
+          "x": 7739.7,
+          "y": -171.3,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "ae349f2f2638b522",
+      "designator": "R12",
+      "x": 7525,
+      "y": 1080,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "ae349f2f2638b522e12",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 7508,
+          "y": 1080,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ae349f2f2638b522e13",
+          "padNumber": "1",
+          "net": "I2C_SDA",
+          "x": 7542,
+          "y": 1080,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "7b317d55819723dd",
+      "designator": "R13",
+      "x": 5390,
+      "y": 315,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "7b317d55819723dde12",
+          "padNumber": "2",
+          "net": "FL_CS",
+          "x": 5390,
+          "y": 332,
+          "layer": 1
+        },
+        {
+          "primitiveId": "7b317d55819723dde13",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5390,
+          "y": 298,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "bf006930951a90d4",
+      "designator": "R16",
+      "x": 7610,
+      "y": 1080,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "bf006930951a90d4e12",
+          "padNumber": "2",
+          "net": "I2C_SCL",
+          "x": 7593,
+          "y": 1080,
+          "layer": 1
+        },
+        {
+          "primitiveId": "bf006930951a90d4e13",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 7627,
+          "y": 1080,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "0669ee29d6db4256",
+      "designator": "R17",
+      "x": 7795,
+      "y": -315,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "0669ee29d6db4256e12",
+          "padNumber": "2",
+          "net": "$1N414",
+          "x": 7812,
+          "y": -315,
+          "layer": 1
+        },
+        {
+          "primitiveId": "0669ee29d6db4256e13",
+          "padNumber": "1",
+          "net": "BUZZ_PWM",
+          "x": 7778,
+          "y": -315,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "5c58ce9b54558f31",
+      "designator": "R18",
+      "x": 7795,
+      "y": -265,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "5c58ce9b54558f31e12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 7778,
+          "y": -265,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5c58ce9b54558f31e13",
+          "padNumber": "1",
+          "net": "$1N414",
+          "x": 7812,
+          "y": -265,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "fa6fa8befc59c1df",
+      "designator": "R19",
+      "x": 7175,
+      "y": 1030,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "fa6fa8befc59c1dfe23",
+          "padNumber": "2",
+          "net": "ADC_LIGHT",
+          "x": 7108.1,
+          "y": 1030,
+          "layer": 12
+        },
+        {
+          "primitiveId": "fa6fa8befc59c1dfe24",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 7241.9,
+          "y": 1030,
+          "layer": 12
+        }
+      ]
+    },
+    {
+      "primitiveId": "74783e367973c312",
+      "designator": "R20",
+      "x": 6956.9611,
+      "y": 1061.8206,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "74783e367973c312e12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6939.9,
+          "y": 1061.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "74783e367973c312e13",
+          "padNumber": "1",
+          "net": "ADC_LIGHT",
+          "x": 6974,
+          "y": 1061.8,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d9bbef2d8b5ba20a",
+      "designator": "R27",
+      "x": 7687.834000000001,
+      "y": -1045,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "d9bbef2d8b5ba20ae12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7670.8,
+          "y": -1045,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9bbef2d8b5ba20ae13",
+          "padNumber": "1",
+          "net": "TF_DAT1",
+          "x": 7704.9,
+          "y": -1045,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "9bd4f8ec27ed11cd",
+      "designator": "R28",
+      "x": 7687.834000000001,
+      "y": -990,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "9bd4f8ec27ed11cde12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7670.8,
+          "y": -990,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9bd4f8ec27ed11cde13",
+          "padNumber": "1",
+          "net": "TF_DAT0",
+          "x": 7704.9,
+          "y": -990,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "237d5050944496f1",
+      "designator": "R29",
+      "x": 7687.834000000001,
+      "y": -820,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "237d5050944496f1e12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7670.8,
+          "y": -820,
+          "layer": 1
+        },
+        {
+          "primitiveId": "237d5050944496f1e13",
+          "padNumber": "1",
+          "net": "TF_CMD",
+          "x": 7704.9,
+          "y": -820,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "094e9a63e565a416",
+      "designator": "R30",
+      "x": 7687.834000000001,
+      "y": -775,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "094e9a63e565a416e12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7670.8,
+          "y": -775,
+          "layer": 1
+        },
+        {
+          "primitiveId": "094e9a63e565a416e13",
+          "padNumber": "1",
+          "net": "TF_DAT3",
+          "x": 7704.9,
+          "y": -775,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "0b94002e2789cbc0",
+      "designator": "R31",
+      "x": 7687.834000000001,
+      "y": -725,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "0b94002e2789cbc0e12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7670.8,
+          "y": -725,
+          "layer": 1
+        },
+        {
+          "primitiveId": "0b94002e2789cbc0e13",
+          "padNumber": "1",
+          "net": "TF_DAT2",
+          "x": 7704.9,
+          "y": -725,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "6dda2f02f15c33e3",
+      "designator": "R32",
+      "x": 7687.834000000001,
+      "y": -1095,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "6dda2f02f15c33e3e12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7670.8,
+          "y": -1095,
+          "layer": 1
+        },
+        {
+          "primitiveId": "6dda2f02f15c33e3e13",
+          "padNumber": "1",
+          "net": "TF_CD",
+          "x": 7704.9,
+          "y": -1095,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "b071bd81adb0535a",
+      "designator": "U3",
+      "x": 6475,
+      "y": 755,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "b071bd81adb0535ae26",
+          "padNumber": "1",
+          "net": "$1N179",
+          "x": 6136.4,
+          "y": 755,
+          "layer": 1
+        },
+        {
+          "primitiveId": "b071bd81adb0535ae27",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 6813.6,
+          "y": 755,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "9ad36df94f65a53a",
+      "designator": "U6",
+      "x": 6779.9645,
+      "y": -957.0945,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "9ad36df94f65a53ae6",
+          "padNumber": "1",
+          "net": "$1N8",
+          "x": 6739.5,
+          "y": -957.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9ad36df94f65a53ae7",
+          "padNumber": "2",
+          "net": "$1N9",
+          "x": 6820.4,
+          "y": -957.1,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "bec25ce9c9aa0cd2",
+      "designator": "U9",
+      "x": 4960,
+      "y": 1000,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "bec25ce9c9aa0cd2e28",
+          "padNumber": "0",
+          "net": "GND",
+          "x": 4748.7,
+          "y": 1093.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "bec25ce9c9aa0cd2e29",
+          "padNumber": "D",
+          "net": "WS-001D",
+          "x": 4860.3,
+          "y": 906.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "bec25ce9c9aa0cd2e30",
+          "padNumber": "C",
+          "net": "WS-001C",
+          "x": 4958.7,
+          "y": 906.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "bec25ce9c9aa0cd2e31",
+          "padNumber": "B",
+          "net": "WS-001B",
+          "x": 5057.1,
+          "y": 906.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "bec25ce9c9aa0cd2e32",
+          "padNumber": "A",
+          "net": "WS-001A",
+          "x": 5171.3,
+          "y": 1089.8,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "9420e60bc8d5c9ca",
+      "designator": "U10",
+      "x": 7521.1413,
+      "y": 1203.8587,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "9420e60bc8d5c9cae7",
+          "padNumber": "1",
+          "net": "I2C_SDA",
+          "x": 7567.1,
+          "y": 1174.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae8",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 7567.1,
+          "y": 1194,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae9",
+          "padNumber": "3",
+          "net": "",
+          "x": 7567.1,
+          "y": 1213.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae10",
+          "padNumber": "4",
+          "net": "I2C_SCL",
+          "x": 7567.1,
+          "y": 1233.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae11",
+          "padNumber": "5",
+          "net": "3V3",
+          "x": 7475.2,
+          "y": 1233.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae12",
+          "padNumber": "6",
+          "net": "",
+          "x": 7475.2,
+          "y": 1213.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae13",
+          "padNumber": "7",
+          "net": "GND",
+          "x": 7475.2,
+          "y": 1194,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae14",
+          "padNumber": "8",
+          "net": "GND",
+          "x": 7475.2,
+          "y": 1174.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9420e60bc8d5c9cae15",
+          "padNumber": "9",
+          "net": "GND",
+          "x": 7521.1,
+          "y": 1203.9,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "bbf19843997b7ebf",
+      "designator": "U13",
+      "x": 5950,
+      "y": -605,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "bbf19843997b7ebfe13",
+          "padNumber": "1",
+          "net": "IAP",
+          "x": 6037.6,
+          "y": -605,
+          "layer": 1
+        },
+        {
+          "primitiveId": "bbf19843997b7ebfe14",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5862.4,
+          "y": -605,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "b6fc63a5a5a184a1",
+      "designator": "X1",
+      "x": 6160,
+      "y": 410,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "b6fc63a5a5a184a1e5",
+          "padNumber": "1",
+          "net": "RTC_OUT",
+          "x": 6128.5,
+          "y": 410,
+          "layer": 1
+        },
+        {
+          "primitiveId": "b6fc63a5a5a184a1e6",
+          "padNumber": "2",
+          "net": "RTC_IN",
+          "x": 6191.5,
+          "y": 410,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "839738e1df6e90df",
+      "designator": "X2",
+      "x": 5900,
+      "y": 425,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "839738e1df6e90dfe10",
+          "padNumber": "1",
+          "net": "X_IN",
+          "x": 5937.4,
+          "y": 454.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "839738e1df6e90dfe11",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5862.6,
+          "y": 454.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "839738e1df6e90dfe12",
+          "padNumber": "3",
+          "net": "X_OUT",
+          "x": 5862.6,
+          "y": 395.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "839738e1df6e90dfe13",
+          "padNumber": "4",
+          "net": "GND",
+          "x": 5937.4,
+          "y": 395.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "9279ef4735e93899",
+      "designator": "RN5",
+      "x": 6530,
+      "y": 300,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "9279ef4735e93899e17",
+          "padNumber": "1",
+          "net": "$1N230",
+          "x": 6546.8,
+          "y": 329.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9279ef4735e93899e18",
+          "padNumber": "2",
+          "net": "$1N231",
+          "x": 6546.8,
+          "y": 309.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9279ef4735e93899e19",
+          "padNumber": "3",
+          "net": "$1N232",
+          "x": 6546.8,
+          "y": 290.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9279ef4735e93899e20",
+          "padNumber": "4",
+          "net": "$1N233",
+          "x": 6546.8,
+          "y": 270.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9279ef4735e93899e21",
+          "padNumber": "8",
+          "net": "TO_XL",
+          "x": 6513.2,
+          "y": 329.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9279ef4735e93899e22",
+          "padNumber": "7",
+          "net": "TO_YU",
+          "x": 6513.2,
+          "y": 309.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9279ef4735e93899e23",
+          "padNumber": "6",
+          "net": "TO_XR",
+          "x": 6513.2,
+          "y": 290.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "9279ef4735e93899e24",
+          "padNumber": "5",
+          "net": "TO_YD",
+          "x": 6513.2,
+          "y": 270.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "4af049d8135a6bbb",
+      "designator": "U14",
+      "x": 8015,
+      "y": 610,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "4af049d8135a6bbbe46",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 8251.2,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe47",
+          "padNumber": "2",
+          "net": "ESP_EN",
+          "x": 8192.2,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe48",
+          "padNumber": "3",
+          "net": "",
+          "x": 8133.1,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe49",
+          "padNumber": "4",
+          "net": "",
+          "x": 8074.1,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe50",
+          "padNumber": "5",
+          "net": "",
+          "x": 8015,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe51",
+          "padNumber": "6",
+          "net": "$1N549",
+          "x": 7955.9,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe52",
+          "padNumber": "7",
+          "net": "",
+          "x": 7896.9,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe53",
+          "padNumber": "8",
+          "net": "$1N551",
+          "x": 7837.8,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe54",
+          "padNumber": "9",
+          "net": "GND",
+          "x": 7778.8,
+          "y": 958.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe55",
+          "padNumber": "10",
+          "net": "",
+          "x": 7778.8,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe56",
+          "padNumber": "11",
+          "net": "ESP_RXD",
+          "x": 7837.8,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe57",
+          "padNumber": "12",
+          "net": "ESP_TXD",
+          "x": 7896.9,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe58",
+          "padNumber": "13",
+          "net": "GND",
+          "x": 7955.9,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe59",
+          "padNumber": "14",
+          "net": "",
+          "x": 8015,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe60",
+          "padNumber": "15",
+          "net": "$1N561",
+          "x": 8074.1,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe61",
+          "padNumber": "16",
+          "net": "",
+          "x": 8133.1,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe62",
+          "padNumber": "17",
+          "net": "",
+          "x": 8192.2,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe63",
+          "padNumber": "18",
+          "net": "GND",
+          "x": 8251.2,
+          "y": 261.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4af049d8135a6bbbe64",
+          "padNumber": "19",
+          "net": "GND",
+          "x": 7991.4,
+          "y": 576.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "b3016833b985401e",
+      "designator": "J1",
+      "x": 4895,
+      "y": 395,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "b3016833b985401ee28",
+          "padNumber": "1",
+          "net": "ETH_TXP",
+          "x": 5066.5,
+          "y": 570.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee29",
+          "padNumber": "2",
+          "net": "ETH_TXN",
+          "x": 5166.5,
+          "y": 520.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee30",
+          "padNumber": "3",
+          "net": "ETH_RXP",
+          "x": 5066.5,
+          "y": 470.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee31",
+          "padNumber": "4",
+          "net": "3V3",
+          "x": 5166.5,
+          "y": 420.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee32",
+          "padNumber": "5",
+          "net": "3V3",
+          "x": 5066.5,
+          "y": 370.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee33",
+          "padNumber": "6",
+          "net": "ETH_RXN",
+          "x": 5166.5,
+          "y": 320.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee34",
+          "padNumber": "7",
+          "net": "",
+          "x": 5066.5,
+          "y": 270.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee35",
+          "padNumber": "8",
+          "net": "GND",
+          "x": 5166.5,
+          "y": 220.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee36",
+          "padNumber": "9",
+          "net": "$1N521",
+          "x": 4623.5,
+          "y": 655.8,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee37",
+          "padNumber": "10",
+          "net": "ETH_LEDG",
+          "x": 4623.5,
+          "y": 555.8,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee38",
+          "padNumber": "11",
+          "net": "ETH_LEDY",
+          "x": 4623.5,
+          "y": 234.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee39",
+          "padNumber": "12",
+          "net": "$1N520",
+          "x": 4623.5,
+          "y": 134.2,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee40",
+          "padNumber": "SH1",
+          "net": "GND",
+          "x": 4936.5,
+          "y": 699.9,
+          "layer": 12
+        },
+        {
+          "primitiveId": "b3016833b985401ee41",
+          "padNumber": "SH2",
+          "net": "GND",
+          "x": 4936.5,
+          "y": 90.1,
+          "layer": 12
+        }
+      ]
+    },
+    {
+      "primitiveId": "798c09f2b41d52dc",
+      "designator": "C36",
+      "x": 5110,
+      "y": 745,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "798c09f2b41d52dce15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 5093.5,
+          "y": 745,
+          "layer": 1
+        },
+        {
+          "primitiveId": "798c09f2b41d52dce16",
+          "padNumber": "1",
+          "net": "3V3",
+          "x": 5126.5,
+          "y": 745,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "5ea7dbf0e14ad761",
+      "designator": "R34",
+      "x": 4641.199,
+      "y": 40.5196,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "5ea7dbf0e14ad761e12",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 4658.2,
+          "y": 40.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "5ea7dbf0e14ad761e13",
+          "padNumber": "1",
+          "net": "$1N520",
+          "x": 4624.2,
+          "y": 40.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "ec31e9c697ab0a6f",
+      "designator": "R35",
+      "x": 4640,
+      "y": 745,
+      "layer": 1,
+      "rotation": 0,
+      "pads": [
+        {
+          "primitiveId": "ec31e9c697ab0a6fe12",
+          "padNumber": "2",
+          "net": "3V3",
+          "x": 4657,
+          "y": 745,
+          "layer": 1
+        },
+        {
+          "primitiveId": "ec31e9c697ab0a6fe13",
+          "padNumber": "1",
+          "net": "$1N521",
+          "x": 4623,
+          "y": 745,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f590aedd79e4f910",
+      "designator": "C37",
+      "x": 8080,
+      "y": 1060,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "f590aedd79e4f910e15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 8080,
+          "y": 1076.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f590aedd79e4f910e16",
+          "padNumber": "1",
+          "net": "ESP_EN",
+          "x": 8080,
+          "y": 1043.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "2d27310308d28d18",
+      "designator": "C38",
+      "x": 7975,
+      "y": 160,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "2d27310308d28d18e15",
+          "padNumber": "2",
+          "net": "$1N561",
+          "x": 7975,
+          "y": 176.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2d27310308d28d18e16",
+          "padNumber": "1",
+          "net": "GND",
+          "x": 7975,
+          "y": 143.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f581a3049ad7447d",
+      "designator": "R36",
+      "x": 8125,
+      "y": 1060,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "f581a3049ad7447de12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 8125,
+          "y": 1077,
+          "layer": 1
+        },
+        {
+          "primitiveId": "f581a3049ad7447de13",
+          "padNumber": "1",
+          "net": "ESP_EN",
+          "x": 8125,
+          "y": 1043,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "4c6a794aa9605221",
+      "designator": "R37",
+      "x": 7960,
+      "y": 1045,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "4c6a794aa9605221e12",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 7960,
+          "y": 1062,
+          "layer": 1
+        },
+        {
+          "primitiveId": "4c6a794aa9605221e13",
+          "padNumber": "1",
+          "net": "$1N549",
+          "x": 7960,
+          "y": 1028,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "2ff5ddab0b69e48d",
+      "designator": "R38",
+      "x": 7820,
+      "y": 1045,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "2ff5ddab0b69e48de12",
+          "padNumber": "2",
+          "net": "$1N551",
+          "x": 7820,
+          "y": 1028,
+          "layer": 1
+        },
+        {
+          "primitiveId": "2ff5ddab0b69e48de13",
+          "padNumber": "1",
+          "net": "ESP_GPIO",
+          "x": 7820,
+          "y": 1062,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "973060c9929bb9e8",
+      "designator": "R39",
+      "x": 7865,
+      "y": 1045,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "973060c9929bb9e8e12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7865,
+          "y": 1028,
+          "layer": 1
+        },
+        {
+          "primitiveId": "973060c9929bb9e8e13",
+          "padNumber": "1",
+          "net": "ESP_GPIO",
+          "x": 7865,
+          "y": 1062,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "892b3b7eee7f261f",
+      "designator": "R40",
+      "x": 7928.309,
+      "y": 157.6146,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "892b3b7eee7f261fe12",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7928.3,
+          "y": 140.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "892b3b7eee7f261fe13",
+          "padNumber": "1",
+          "net": "$1N561",
+          "x": 7928.3,
+          "y": 174.7,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "56b5da087a58ffc8",
+      "designator": "U1",
+      "x": 5960,
+      "y": -56.5748,
+      "layer": 1,
+      "rotation": 180,
+      "pads": [
+        {
+          "primitiveId": "56b5da087a58ffc8e210",
+          "padNumber": "100",
+          "net": "3V3",
+          "x": 6257.2,
+          "y": 179.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e211",
+          "padNumber": "99",
+          "net": "GND",
+          "x": 6257.2,
+          "y": 160,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e212",
+          "padNumber": "98",
+          "net": "ESP_TXD",
+          "x": 6257.2,
+          "y": 140.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e213",
+          "padNumber": "97",
+          "net": "ESP_RXD",
+          "x": 6257.2,
+          "y": 120.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e214",
+          "padNumber": "96",
+          "net": "",
+          "x": 6257.2,
+          "y": 100.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e215",
+          "padNumber": "95",
+          "net": "BUZZ_PWM",
+          "x": 6257.2,
+          "y": 81.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e216",
+          "padNumber": "94",
+          "net": "$1N210",
+          "x": 6257.2,
+          "y": 61.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e217",
+          "padNumber": "93",
+          "net": "I2C_SDA",
+          "x": 6257.2,
+          "y": 41.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e218",
+          "padNumber": "92",
+          "net": "I2C_SCL",
+          "x": 6257.2,
+          "y": 22.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e219",
+          "padNumber": "91",
+          "net": "",
+          "x": 6257.2,
+          "y": 2.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e220",
+          "padNumber": "90",
+          "net": "",
+          "x": 6257.2,
+          "y": -17.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e221",
+          "padNumber": "89",
+          "net": "",
+          "x": 6257.2,
+          "y": -36.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e222",
+          "padNumber": "88",
+          "net": "LCD_CS",
+          "x": 6257.2,
+          "y": -56.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e223",
+          "padNumber": "87",
+          "net": "",
+          "x": 6257.2,
+          "y": -76.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e224",
+          "padNumber": "86",
+          "net": "LCD_WR",
+          "x": 6257.2,
+          "y": -95.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e225",
+          "padNumber": "85",
+          "net": "LCD_RD",
+          "x": 6257.2,
+          "y": -115.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e226",
+          "padNumber": "84",
+          "net": "TF_CD",
+          "x": 6257.2,
+          "y": -135.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e227",
+          "padNumber": "83",
+          "net": "TF_CMD",
+          "x": 6257.2,
+          "y": -155,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e228",
+          "padNumber": "82",
+          "net": "DB3",
+          "x": 6257.2,
+          "y": -174.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e229",
+          "padNumber": "81",
+          "net": "DB2",
+          "x": 6257.2,
+          "y": -194.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e230",
+          "padNumber": "80",
+          "net": "TF_CLK",
+          "x": 6257.2,
+          "y": -214.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e231",
+          "padNumber": "79",
+          "net": "TF_DAT3",
+          "x": 6257.2,
+          "y": -233.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e232",
+          "padNumber": "78",
+          "net": "TF_DAT2",
+          "x": 6257.2,
+          "y": -253.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e233",
+          "padNumber": "77",
+          "net": "",
+          "x": 6257.2,
+          "y": -273.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e234",
+          "padNumber": "76",
+          "net": "MCU_SWCLK",
+          "x": 6257.2,
+          "y": -292.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e235",
+          "padNumber": "75",
+          "net": "3V3",
+          "x": 6196.2,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e236",
+          "padNumber": "74",
+          "net": "GND",
+          "x": 6176.5,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e237",
+          "padNumber": "73",
+          "net": "",
+          "x": 6156.8,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e238",
+          "padNumber": "72",
+          "net": "MCU_SWDIO",
+          "x": 6137.2,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e239",
+          "padNumber": "71",
+          "net": "DP2.1",
+          "x": 6117.5,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e240",
+          "padNumber": "70",
+          "net": "DN2.1",
+          "x": 6097.8,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e241",
+          "padNumber": "69",
+          "net": "MCU_RX",
+          "x": 6078.1,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e242",
+          "padNumber": "68",
+          "net": "MCU_TX",
+          "x": 6058.4,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e243",
+          "padNumber": "67",
+          "net": "LCD_BL",
+          "x": 6038.7,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e244",
+          "padNumber": "66",
+          "net": "ETH_TXN",
+          "x": 6019.1,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e245",
+          "padNumber": "65",
+          "net": "ETH_TXP",
+          "x": 5999.4,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e246",
+          "padNumber": "64",
+          "net": "ETH_RXN",
+          "x": 5979.7,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e247",
+          "padNumber": "63",
+          "net": "ETH_RXP",
+          "x": 5960,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e248",
+          "padNumber": "62",
+          "net": "DB1",
+          "x": 5940.3,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e249",
+          "padNumber": "61",
+          "net": "DB0",
+          "x": 5920.6,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e250",
+          "padNumber": "60",
+          "net": "ETH_LEDG",
+          "x": 5900.9,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e251",
+          "padNumber": "59",
+          "net": "ETH_LEDY",
+          "x": 5881.3,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e252",
+          "padNumber": "58",
+          "net": "LCD_RS",
+          "x": 5861.6,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e253",
+          "padNumber": "57",
+          "net": "DB15",
+          "x": 5841.9,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e254",
+          "padNumber": "56",
+          "net": "DB14",
+          "x": 5822.2,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e255",
+          "padNumber": "55",
+          "net": "DB13",
+          "x": 5802.5,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e256",
+          "padNumber": "54",
+          "net": "TF_DAT1",
+          "x": 5782.8,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e257",
+          "padNumber": "53",
+          "net": "TF_DAT0",
+          "x": 5763.2,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e258",
+          "padNumber": "52",
+          "net": "WS-001C",
+          "x": 5743.5,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e259",
+          "padNumber": "51",
+          "net": "WS-001B",
+          "x": 5723.8,
+          "y": -353.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e260",
+          "padNumber": "50",
+          "net": "3V3",
+          "x": 5662.8,
+          "y": -292.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e261",
+          "padNumber": "49",
+          "net": "GND",
+          "x": 5662.8,
+          "y": -273.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e262",
+          "padNumber": "48",
+          "net": "EXT_GPIO2",
+          "x": 5662.8,
+          "y": -253.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e263",
+          "padNumber": "47",
+          "net": "EXT_GPIO1",
+          "x": 5662.8,
+          "y": -233.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e264",
+          "padNumber": "46",
+          "net": "DB12",
+          "x": 5662.8,
+          "y": -214.1,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e265",
+          "padNumber": "45",
+          "net": "DB11",
+          "x": 5662.8,
+          "y": -194.4,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e266",
+          "padNumber": "44",
+          "net": "DB10",
+          "x": 5662.8,
+          "y": -174.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e267",
+          "padNumber": "43",
+          "net": "DB9",
+          "x": 5662.8,
+          "y": -155,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e268",
+          "padNumber": "42",
+          "net": "DB8",
+          "x": 5662.8,
+          "y": -135.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e269",
+          "padNumber": "41",
+          "net": "DB7",
+          "x": 5662.8,
+          "y": -115.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e270",
+          "padNumber": "40",
+          "net": "DB6",
+          "x": 5662.8,
+          "y": -95.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e271",
+          "padNumber": "39",
+          "net": "DB5",
+          "x": 5662.8,
+          "y": -76.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e272",
+          "padNumber": "38",
+          "net": "DB4",
+          "x": 5662.8,
+          "y": -56.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e273",
+          "padNumber": "37",
+          "net": "$1N209",
+          "x": 5662.8,
+          "y": -36.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e274",
+          "padNumber": "36",
+          "net": "TO_YD",
+          "x": 5662.8,
+          "y": -17.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e275",
+          "padNumber": "35",
+          "net": "TO_XR",
+          "x": 5662.8,
+          "y": 2.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e276",
+          "padNumber": "34",
+          "net": "ADC_LIGHT",
+          "x": 5662.8,
+          "y": 22.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e277",
+          "padNumber": "33",
+          "net": "",
+          "x": 5662.8,
+          "y": 41.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e278",
+          "padNumber": "32",
+          "net": "FL_MOSI",
+          "x": 5662.8,
+          "y": 61.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e279",
+          "padNumber": "31",
+          "net": "FL_MISO",
+          "x": 5662.8,
+          "y": 81.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e280",
+          "padNumber": "30",
+          "net": "FL_CLK",
+          "x": 5662.8,
+          "y": 100.9,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e281",
+          "padNumber": "29",
+          "net": "FL_CS",
+          "x": 5662.8,
+          "y": 120.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e282",
+          "padNumber": "28",
+          "net": "3V3",
+          "x": 5662.8,
+          "y": 140.3,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e283",
+          "padNumber": "27",
+          "net": "GND",
+          "x": 5662.8,
+          "y": 160,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e284",
+          "padNumber": "26",
+          "net": "TO_YU",
+          "x": 5662.8,
+          "y": 179.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e285",
+          "padNumber": "25",
+          "net": "TO_XL",
+          "x": 5723.8,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e286",
+          "padNumber": "24",
+          "net": "WS-001D",
+          "x": 5743.5,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e287",
+          "padNumber": "23",
+          "net": "WS-001A",
+          "x": 5763.2,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e288",
+          "padNumber": "22",
+          "net": "$1N199",
+          "x": 5782.8,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e289",
+          "padNumber": "21",
+          "net": "$1N199",
+          "x": 5802.5,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e290",
+          "padNumber": "20",
+          "net": "GND",
+          "x": 5822.2,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e291",
+          "padNumber": "19",
+          "net": "GND",
+          "x": 5841.9,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e292",
+          "padNumber": "18",
+          "net": "EXT_ADC4",
+          "x": 5861.6,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e293",
+          "padNumber": "17",
+          "net": "EXT_ADC3",
+          "x": 5881.3,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e294",
+          "padNumber": "16",
+          "net": "EXT_ADC2",
+          "x": 5900.9,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e295",
+          "padNumber": "15",
+          "net": "EXT_ADC1",
+          "x": 5920.6,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e296",
+          "padNumber": "14",
+          "net": "D_RST",
+          "x": 5940.3,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e297",
+          "padNumber": "13",
+          "net": "X_OUT",
+          "x": 5960,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e298",
+          "padNumber": "12",
+          "net": "X_IN",
+          "x": 5979.7,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e299",
+          "padNumber": "11",
+          "net": "3V3",
+          "x": 5999.4,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e300",
+          "padNumber": "10",
+          "net": "GND",
+          "x": 6019.1,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e301",
+          "padNumber": "9",
+          "net": "RTC_OUT",
+          "x": 6038.7,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e302",
+          "padNumber": "8",
+          "net": "RTC_IN",
+          "x": 6058.4,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e303",
+          "padNumber": "7",
+          "net": "FMARK",
+          "x": 6078.1,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e304",
+          "padNumber": "6",
+          "net": "$1N179",
+          "x": 6097.8,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e305",
+          "padNumber": "5",
+          "net": "LCD_RST",
+          "x": 6117.5,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e306",
+          "padNumber": "4",
+          "net": "EXT_GPIO4",
+          "x": 6137.2,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e307",
+          "padNumber": "3",
+          "net": "EXT_GPIO3",
+          "x": 6156.8,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e308",
+          "padNumber": "2",
+          "net": "ESP_GPIO",
+          "x": 6176.5,
+          "y": 240.7,
+          "layer": 1
+        },
+        {
+          "primitiveId": "56b5da087a58ffc8e309",
+          "padNumber": "1",
+          "net": "ESP_EN",
+          "x": 6196.2,
+          "y": 240.7,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d9c9d81f2fa130bf",
+      "designator": "RN1",
+      "x": 7190,
+      "y": 525,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "d9c9d81f2fa130bfe9",
+          "padNumber": "8",
+          "net": "$1N617",
+          "x": 7209.7,
+          "y": 554.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9c9d81f2fa130bfe10",
+          "padNumber": "7",
+          "net": "$1N619",
+          "x": 7209.7,
+          "y": 534.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9c9d81f2fa130bfe11",
+          "padNumber": "6",
+          "net": "$1N621",
+          "x": 7209.7,
+          "y": 515.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9c9d81f2fa130bfe12",
+          "padNumber": "5",
+          "net": "$1N623",
+          "x": 7209.7,
+          "y": 495.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9c9d81f2fa130bfe13",
+          "padNumber": "4",
+          "net": "EXT_ADC4",
+          "x": 7170.3,
+          "y": 495.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9c9d81f2fa130bfe14",
+          "padNumber": "3",
+          "net": "EXT_ADC3",
+          "x": 7170.3,
+          "y": 515.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9c9d81f2fa130bfe15",
+          "padNumber": "2",
+          "net": "EXT_ADC2",
+          "x": 7170.3,
+          "y": 534.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d9c9d81f2fa130bfe16",
+          "padNumber": "1",
+          "net": "EXT_ADC1",
+          "x": 7170.3,
+          "y": 554.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "d010a61fd347fbab",
+      "designator": "RN3",
+      "x": 7650,
+      "y": 535,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "d010a61fd347fbabe9",
+          "padNumber": "8",
+          "net": "EXT_GPIO1",
+          "x": 7669.7,
+          "y": 564.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d010a61fd347fbabe10",
+          "padNumber": "7",
+          "net": "EXT_GPIO2",
+          "x": 7669.7,
+          "y": 544.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d010a61fd347fbabe11",
+          "padNumber": "6",
+          "net": "EXT_GPIO3",
+          "x": 7669.7,
+          "y": 525.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d010a61fd347fbabe12",
+          "padNumber": "5",
+          "net": "EXT_GPIO4",
+          "x": 7669.7,
+          "y": 505.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d010a61fd347fbabe13",
+          "padNumber": "4",
+          "net": "$1N624",
+          "x": 7630.3,
+          "y": 505.5,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d010a61fd347fbabe14",
+          "padNumber": "3",
+          "net": "$1N622",
+          "x": 7630.3,
+          "y": 525.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d010a61fd347fbabe15",
+          "padNumber": "2",
+          "net": "$1N620",
+          "x": 7630.3,
+          "y": 544.8,
+          "layer": 1
+        },
+        {
+          "primitiveId": "d010a61fd347fbabe16",
+          "padNumber": "1",
+          "net": "$1N618",
+          "x": 7630.3,
+          "y": 564.5,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "cbab5cecb11d7b71",
+      "designator": "C39",
+      "x": 8234.893,
+      "y": 1066.6326,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "cbab5cecb11d7b71e15",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 8234.9,
+          "y": 1083.2,
+          "layer": 1
+        },
+        {
+          "primitiveId": "cbab5cecb11d7b71e16",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 8234.9,
+          "y": 1050.1,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "14506961aa6775d4",
+      "designator": "C40",
+      "x": 8180,
+      "y": 1065,
+      "layer": 1,
+      "rotation": 90,
+      "pads": [
+        {
+          "primitiveId": "14506961aa6775d4e14",
+          "padNumber": "2",
+          "net": "GND",
+          "x": 8180,
+          "y": 1092.6,
+          "layer": 1
+        },
+        {
+          "primitiveId": "14506961aa6775d4e15",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 8180,
+          "y": 1037.4,
+          "layer": 1
+        }
+      ]
+    },
+    {
+      "primitiveId": "f3d0e3089627df4c",
+      "designator": "P1",
+      "x": 7465,
+      "y": 520,
+      "layer": 1,
+      "rotation": -90.00000000000001,
+      "pads": [
+        {
+          "primitiveId": "f3d0e3089627df4ce25",
+          "padNumber": "16",
+          "net": "P3V3",
+          "x": 7515,
+          "y": 170,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce26",
+          "padNumber": "15",
+          "net": "P3V3",
+          "x": 7415,
+          "y": 170,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce27",
+          "padNumber": "14",
+          "net": "GND",
+          "x": 7515,
+          "y": 270,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce28",
+          "padNumber": "13",
+          "net": "GND",
+          "x": 7415,
+          "y": 270,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce29",
+          "padNumber": "12",
+          "net": "$1N624",
+          "x": 7515,
+          "y": 370,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce30",
+          "padNumber": "11",
+          "net": "$1N623",
+          "x": 7415,
+          "y": 370,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce31",
+          "padNumber": "10",
+          "net": "$1N622",
+          "x": 7515,
+          "y": 470,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce32",
+          "padNumber": "9",
+          "net": "$1N621",
+          "x": 7415,
+          "y": 470,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce33",
+          "padNumber": "8",
+          "net": "$1N620",
+          "x": 7515,
+          "y": 570,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce34",
+          "padNumber": "7",
+          "net": "$1N619",
+          "x": 7415,
+          "y": 570,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce35",
+          "padNumber": "6",
+          "net": "$1N618",
+          "x": 7515,
+          "y": 670,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce36",
+          "padNumber": "5",
+          "net": "$1N617",
+          "x": 7415,
+          "y": 670,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce37",
+          "padNumber": "4",
+          "net": "GND",
+          "x": 7515,
+          "y": 770,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce38",
+          "padNumber": "3",
+          "net": "GND",
+          "x": 7415,
+          "y": 770,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce39",
+          "padNumber": "2",
+          "net": "P3V3",
+          "x": 7515,
+          "y": 870,
+          "layer": 12
+        },
+        {
+          "primitiveId": "f3d0e3089627df4ce40",
+          "padNumber": "1",
+          "net": "P3V3",
+          "x": 7415,
+          "y": 870,
+          "layer": 12
+        }
+      ]
+    }
+  ]
+}
