@@ -181,6 +181,8 @@ def _evaluate_isolated_net_rule(rule: IsolatedNetRule, netlist: NetlistData) -> 
         pin_obj, err = _resolve_pin(netlist, ep)
         if err or pin_obj is None:
             missing_errors.append(err or f"未知错误: {ep.designator}")
+        elif not pin_obj.net:
+            missing_errors.append(f"{ep.designator}.{pin_obj.number} 缺少网络")
         else:
             resolved.append((ep, pin_obj))
 
@@ -199,7 +201,7 @@ def _evaluate_isolated_net_rule(rule: IsolatedNetRule, netlist: NetlistData) -> 
                 pin=ep_summary_pin,
                 expected="所有隔离端点存在且所在网络互不相同",
                 actual="; ".join(missing_errors),
-                hint="隔离规则中存在未找到的位号或引脚（Fail-Closed）。",
+                hint="核对隔离端点的位号、引脚和网络字段。",
             )
         ]
 
@@ -260,15 +262,9 @@ def _resolve_bom_fields(
     if bom is None and comp is None:
         return False, False, "", "", ""
 
-    mpn = (bom.manufacturer_part if bom and bom.manufacturer_part else "") or (
-        comp.manufacturer_part if comp else ""
-    )
-    supplier_part = (bom.supplier_part if bom and bom.supplier_part else "") or (
-        comp.supplier_part if comp else ""
-    )
-    footprint = (bom.footprint if bom and bom.footprint else "") or (
-        comp.footprint_name if comp else ""
-    )
+    mpn = bom.manufacturer_part if bom else ""
+    supplier_part = bom.supplier_part if bom else ""
+    footprint = bom.footprint if bom else ""
 
     if bom is not None:
         if bom.populate is not None:
@@ -309,7 +305,7 @@ def _evaluate_bom_rule(
                     designator=designator,
                     pin="-",
                     expected="BOM 中存在该位号且符合用料规则",
-                    actual="BOM 与原理图网表中均未找到该位号",
+                    actual="下单 BOM 中未找到该位号，亦无明确的不贴片标记",
                     hint="确认原理图位号是否被重命名或遗漏加入 BOM。",
                 )
             )

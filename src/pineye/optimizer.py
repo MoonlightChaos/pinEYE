@@ -148,6 +148,31 @@ def _score_key(m: LayoutMetrics) -> tuple[int, int, float, float]:
     return (m.crossings, m.layer_mismatches, m.total_euclidean_mil, m.total_manhattan_mil)
 
 
+def validate_pcb_layout(layout: dict) -> None:
+    components = layout.get("components") if isinstance(layout, dict) else None
+    if not isinstance(components, list) or not components:
+        raise ValueError("PCB 快照缺少有效 components 列表")
+    count = 0
+    for comp in components:
+        pads = comp.get("pads") if isinstance(comp, dict) else None
+        if not isinstance(pads, list):
+            raise ValueError("PCB 元件缺少 pads 列表")
+        for pad in pads:
+            if not isinstance(pad, dict) or not isinstance(pad.get("net"), str):
+                raise ValueError("PCB 焊盘缺少网络字段")
+            for axis in ("x", "y"):
+                value = pad.get(axis)
+                if type(value) not in (float, int) or not math.isfinite(value):
+                    raise ValueError(f"PCB 焊盘坐标 {axis} 无效")
+            if type(pad.get("layer")) is not int:
+                raise ValueError("PCB 焊盘缺少有效层号")
+        count += len(pads)
+    if layout.get("componentCount", len(components)) != len(components) or layout.get("padCount", count) != count:
+        raise ValueError("PCB 快照中的元件或焊盘数量与明细不一致")
+    if count == 0:
+        raise ValueError("PCB 快照没有焊盘")
+
+
 def _build_pad_index(pcb_layout: dict) -> tuple[dict[str, dict[str, dict]], dict[str, list[tuple[str, dict]]]]:
     comp_pads: dict[str, dict[str, dict]] = {}
     net_pads: dict[str, list[tuple[str, dict]]] = {}
@@ -201,16 +226,10 @@ def _optimize_single_group(
     des = group.designator
     pads_of_comp = comp_pads.get(des)
     if not pads_of_comp:
-        return GroupOptimizationResult(
-            group_id=group.id,
-            designator=des,
-            description=group.description,
-            before=LayoutMetrics(0, 0, 0.0, 0.0),
-            after=LayoutMetrics(0, 0, 0.0, 0.0),
-            improved=False,
-            assignments=[],
-            skipped_reason=f"PCB 布局中未找到器件 '{des}'",
-        )
+        raise ValueError(f"PCB 中缺少器件 {des}")
+    sch_comp = netlist.components.get(des)
+    if sch_comp is None:
+        raise ValueError(f"原理图中缺少器件 {des}")
 
     locked = set(group.locked_pins)
     candidate_pins: list[str] = []
@@ -219,17 +238,11 @@ def _optimize_single_group(
             continue
         pad = pads_of_comp.get(pnum)
         if not pad:
-            return GroupOptimizationResult(
-                group_id=group.id,
-                designator=des,
-                description=group.description,
-                before=LayoutMetrics(0, 0, 0.0, 0.0),
-                after=LayoutMetrics(0, 0, 0.0, 0.0),
-                improved=False,
-                assignments=[],
-                skipped_reason=f"器件 '{des}' 在 PCB 中缺失焊盘 '{pnum}'",
-            )
-        net = str(pad.get("net") or "").strip()
+            raise ValueError(f"PCB 缺少焊盘 {des}.{pnum}")
+        net = pad["net"].strip()
+        sch_pin = sch_comp.pins_by_number.get(pnum)
+        if sch_pin is None or sch_pin.net != net:
+            raise ValueError(f"{des}.{pnum} 的原理图与 PCB 网络不一致或缺少引脚")
         if net in POWER_OR_GROUND_NETS:
             return GroupOptimizationResult(
                 group_id=group.id,
@@ -241,21 +254,8 @@ def _optimize_single_group(
                 assignments=[],
                 skipped_reason=f"焊盘 '{des}.{pnum}' 接入了电源/地网络 '{net}'，已硬锁定禁止交换",
             )
-        candidate_pins.append(pnum)
-
-    # 校验网表存在性（保证与原理图一致）
-    sch_comp = netlist.components.get(des)
-    if sch_comp is None:
-        return GroupOptimizationResult(
-            group_id=group.id,
-            designator=des,
-            description=group.description,
-            before=LayoutMetrics(0, 0, 0.0, 0.0),
-            after=LayoutMetrics(0, 0, 0.0, 0.0),
-            improved=False,
-            assignments=[],
-            skipped_reason=f"原理图网表中未找到器件 '{des}'",
-        )
+        if not net or any(other != des for other, _ in net_pads.get(net, [])):
+            candidate_pins.append(pnum)
 
     # 为每个候选引脚建立信号需求（net + 目标外部焊盘）；未连接引脚作为空槽位保留
     signal_items: list[tuple[str, str, str, str, float, float, int]] = []
@@ -414,6 +414,9 @@ def explore_pin_optimizations(
     pcb_layout_data: dict,
 ) -> PinOptimizationReport:
     """基于布局后 PCB 焊盘坐标与规则 PinMux 约束，执行只读引脚重映射优化探索。"""
+    if not rules.pinmux_constraints:
+        raise ValueError("缺少 pinmux_constraints 优化约束")
+    validate_pcb_layout(pcb_layout_data)
     comp_pads, net_pads = _build_pad_index(pcb_layout_data)
     results = [
         _optimize_single_group(group, netlist, comp_pads, net_pads)

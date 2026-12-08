@@ -64,7 +64,7 @@ PYTHONPATH=src python3 -m pineye check \
 
 ### 2. 一键接入嘉立创 EDA 专业版工程副本运行
 
-支持 `.epro2` 归档文件或 `.eprj3` 工程目录（只读副本运行，绝不修改原工程）：
+本次实机验收使用 `.epro2` 归档。工具也可接收 `.eprj3` 清单或工程目录，但在本机客户端 4.1.126 上，CUBE 目录副本打开后的页列表为空，导出返回 2。该环境请使用同版归档。
 
 ```bash
 PYTHONPATH=src python3 -m pineye run \
@@ -100,6 +100,8 @@ PYTHONPATH=src python3 -m pineye optimize-pins \
 2. **`isolated_nets`**：多端点网络隔离检查（检测多个信号是否误并到同一网络）。
 3. **`bom_rules`**：BOM 物料与封装白名单（支持 `allowed_mpns`、`allowed_supplier_parts`、成对约束 `allowed_parts`、`allowed_footprints` 及 `dnp` 不贴片标记）。
 4. **`pinmux_constraints`**（可选，V2 用）：显式声明允许在布局后探索重映射的引脚组（`swappable_pins`）与硬锁定引脚（`locked_pins`）。
+
+受控贴片器件以导出的下单 BOM 字段为准。重复导出请使用新的输出目录。规则校验与只读保护的变化见 [修改说明](./修改说明.md)。
 
 完整示例见 [rules/cube.pineye.yaml](./rules/cube.pineye.yaml)。
 

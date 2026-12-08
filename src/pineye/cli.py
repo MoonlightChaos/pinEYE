@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from pineye import __version__
 from pineye.checker import run_checks
-from pineye.exporter import ExportError, export_project
+from pineye.exporter import ExportError, export_project, project_source, protect_output
 from pineye.optimizer import explore_pin_optimizations
-from pineye.parsers import ParseError, parse_bom_csv, parse_netlist_json
+from pineye.parsers import parse_bom_csv, parse_netlist_json
 from pineye.reporter import render_markdown_report, render_optimization_markdown
 from pineye.rules import RuleSchemaError, load_rules
 
@@ -69,7 +70,13 @@ def _write_or_print_report(markdown: str, report_path: str | None) -> None:
     if report_path:
         out = Path(report_path)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(markdown, encoding="utf-8")
+        with tempfile.NamedTemporaryFile(dir=out.parent, delete=False) as tmp:
+            pending = Path(tmp.name)
+        try:
+            pending.write_text(markdown, encoding="utf-8")
+            pending.replace(out)
+        finally:
+            pending.unlink(missing_ok=True)
     else:
         sys.stdout.write(markdown)
         if not markdown.endswith("\n"):
@@ -78,6 +85,8 @@ def _write_or_print_report(markdown: str, report_path: str | None) -> None:
 
 def _cmd_check(netlist_path: str | Path, bom_path: str | Path, rules_path: str | Path, report_path: str | None) -> int:
     rules = load_rules(rules_path)
+    if not (rules.connections or rules.isolated_nets or rules.bom_rules):
+        raise RuleSchemaError("check 至少需要一条连接、隔离或 BOM 规则")
     netlist = parse_netlist_json(netlist_path)
     bom_entries = parse_bom_csv(bom_path)
     report = run_checks(rules, netlist, bom_entries)
@@ -92,6 +101,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if getattr(args, "report", None):
+            inputs = [Path(value) for key, value in vars(args).items()
+                      if key in {"project", "rules", "netlist", "bom", "pcb"}]
+            if args.command == "run":
+                inputs.append(project_source(Path(args.project)))
+            if getattr(args, "export_dir", None):
+                export_dir = Path(args.export_dir)
+                inputs.extend(export_dir / name for name in ("netlist.json", "bom.csv", "pcb_layout.json"))
+                if Path(args.report).resolve() == export_dir.resolve():
+                    raise ExportError("报告路径与导出目录相同")
+            protect_output(Path(args.report), inputs)
         if args.command == "validate-rules":
             rules = load_rules(args.rules)
             print(
@@ -156,6 +176,6 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_PASS
 
         return EXIT_RUNTIME_ERROR
-    except (RuleSchemaError, ParseError, ExportError, OSError, json.JSONDecodeError) as exc:
+    except (ValueError, ExportError, OSError, subprocess.TimeoutExpired) as exc:
         print(f"[PinEye ERROR] {exc}", file=sys.stderr)
         return EXIT_RUNTIME_ERROR

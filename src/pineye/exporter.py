@@ -11,6 +11,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from pineye.optimizer import validate_pcb_layout
+
 
 class ExportError(RuntimeError):
     """EDA CLI 调用或导出失败时抛出。"""
@@ -26,6 +28,16 @@ class ExportArtifacts:
     project_name: str
     source_sha256_before: str
     source_sha256_after: str
+
+
+def protect_output(output: Path, inputs: list[Path]) -> None:
+    dest = output.resolve()
+    for source in inputs:
+        src = source.resolve()
+        if dest == src or src.is_dir() and src in dest.parents or (
+            src.exists() and dest.exists() and dest.samefile(src)
+        ):
+            raise ExportError(f"输出路径与输入冲突: {output} / {source}")
 
 
 def compute_path_fingerprint(target: Path) -> str:
@@ -77,7 +89,7 @@ def _run_lceda(lceda_bin: str, args: list[str], timeout: int = 120) -> dict:
         timeout=timeout,
     )
     envelope = _extract_json_envelope(proc.stdout + "\n" + proc.stderr)
-    if not envelope.get("ok"):
+    if proc.returncode or not envelope.get("ok"):
         err = envelope.get("error") or {}
         raise ExportError(
             f"lceda-pro 命令失败 ({' '.join(args[:2])}): [{err.get('code', 'UNKNOWN')}] {err.get('message', envelope)}"
@@ -106,16 +118,20 @@ def _get_export_script_path(scratch_dir: Path) -> Path:
     return script_path
 
 
-def _find_eprj3_root(project_path: Path) -> Path:
-    """确认 .eprj3 工程根目录（可能传入目录本身，或目录内唯一的 .eprj3 子目录）。"""
-    if project_path.is_dir():
-        if (project_path / "project.json").is_file() or any(project_path.glob("*.eprj3")):
-            return project_path
-        eprj_dirs = [p for p in project_path.iterdir() if p.is_dir() and (p / "project.json").is_file()]
-        if len(eprj_dirs) == 1:
-            return eprj_dirs[0]
-        return project_path
-    raise ExportError(f"无效的工程路径: {project_path}")
+def project_source(path: Path) -> Path:
+    path = path.resolve()
+    if path.is_file() and path.suffix.lower() == ".eprj3":
+        return path.parent
+    return path
+
+
+def _find_manifest(directory: Path) -> Path:
+    matches = [path for path in directory.glob("*.eprj3") if path.is_file()]
+    if not matches:
+        matches = [path for path in directory.glob("*/*.eprj3") if path.is_file()]
+    if len(matches) != 1:
+        raise ExportError(f"需要唯一的 .eprj3 工程入口，找到 {len(matches)} 个")
+    return matches[0]
 
 
 def export_project(
@@ -125,35 +141,43 @@ def export_project(
     include_pcb: bool = False,
 ) -> ExportArtifacts:
     """在临时隔离副本上通过 lceda-pro 导出网表和 BOM，并校验原工程零改动。"""
-    src_path = Path(project_path).resolve()
+    entry = Path(project_path).resolve()
+    src_path = project_source(entry)
     if not src_path.exists():
         raise ExportError(f"工程路径不存在: {src_path}")
 
-    resolved_bin = _resolve_lceda_bin(lceda_bin)
     target_out = Path(out_dir).resolve()
+    protect_output(target_out, [src_path])
+    names = ["netlist.json", "bom.csv"]
+    if include_pcb:
+        names.append("pcb_layout.json")
+    for name in ("netlist.json", "bom.csv", "pcb_layout.json"):
+        path = target_out / name
+        if path.exists() or path.is_symlink():
+            raise ExportError(f"输出目录已有快照文件，请使用新目录: {path}")
+    manifest = None
+    if src_path.is_dir():
+        manifest = entry if entry.is_file() else _find_manifest(src_path)
+    elif src_path.suffix.lower() != ".epro2":
+        raise ExportError(f"不支持的工程类型: {entry}")
+    resolved_bin = _resolve_lceda_bin(lceda_bin)
     target_out.mkdir(parents=True, exist_ok=True)
 
     fingerprint_before = compute_path_fingerprint(src_path)
 
-    pre_sessions: set[str] = set()
-    try:
-        sess_res = _run_lceda(resolved_bin, ["session", "list"], timeout=30)
-        for item in sess_res.get("value") or []:
-            if isinstance(item, dict) and item.get("sessionId"):
-                pre_sessions.add(str(item["sessionId"]))
-    except ExportError:
-        pre_sessions = set()
-
     session_id: str | None = None
-    with tempfile.TemporaryDirectory(prefix="pineye_copy_") as tmp_root:
+    with tempfile.TemporaryDirectory(prefix="pineye_copy_") as tmp_root, tempfile.TemporaryDirectory(
+        prefix=".pineye-", dir=target_out
+    ) as staging:
+        stage = Path(staging)
         tmp_dir = Path(tmp_root)
         script_path = _get_export_script_path(tmp_dir)
         invoke_args: dict[str, object] = {
-            "outDir": target_out.as_posix(),
+            "outDir": stage.as_posix(),
             "includePcb": include_pcb,
         }
 
-        if src_path.is_file() and src_path.suffix.lower() == ".epro2":
+        if manifest is None:
             copy_epro2 = tmp_dir / "copy_project.epro2"
             shutil.copy2(src_path, copy_epro2)
             proj_dir = tmp_dir / "imported_eprj3"
@@ -161,13 +185,11 @@ def export_project(
             invoke_args["epro2Path"] = copy_epro2.as_posix()
             invoke_args["projDir"] = proj_dir.as_posix()
             open_cmd = ["open", "--headless", "true"]
-        elif src_path.is_dir():
+        else:
             copy_proj = tmp_dir / src_path.name
             shutil.copytree(src_path, copy_proj)
-            eprj3_root = _find_eprj3_root(copy_proj)
-            open_cmd = ["open", "--path", eprj3_root.as_posix(), "--headless", "true"]
-        else:
-            raise ExportError(f"仅支持 .epro2 文件或包含 .eprj3 工程的目录，当前输入: {src_path}")
+            copy_entry = copy_proj / manifest.relative_to(src_path)
+            open_cmd = ["open", "--path", copy_entry.as_posix(), "--headless", "true"]
 
         try:
             open_res = _run_lceda(resolved_bin, open_cmd, timeout=90)
@@ -203,27 +225,36 @@ def export_project(
                     )
                 except ExportError:
                     pass
-            if not pre_sessions:
-                try:
-                    _run_lceda(resolved_bin, ["stop"], timeout=30)
-                except ExportError:
-                    pass
+        fingerprint_after = compute_path_fingerprint(src_path)
+        if fingerprint_before != fingerprint_after:
+            raise ExportError("检测到原工程文件指纹发生变化")
+        for name in names:
+            path = stage / name
+            if not path.is_file() or not path.stat().st_size:
+                raise ExportError(f"本次导出缺少有效产物: {name}")
+        if include_pcb:
+            if val.get("pcbExported") is not True:
+                raise ExportError("EDA 未确认 PCB 布局导出成功")
+            validate_pcb_layout(json.loads((stage / "pcb_layout.json").read_text(encoding="utf-8")))
 
-    fingerprint_after = compute_path_fingerprint(src_path)
-    if fingerprint_before != fingerprint_after:
-        raise ExportError("检测到原工程文件指纹发生变化（只读保护告警）")
-
-    netlist_path = target_out / "netlist.json"
-    bom_path = target_out / "bom.csv"
-    pcb_path = target_out / "pcb_layout.json"
-
-    if not netlist_path.is_file() or not bom_path.is_file():
-        raise ExportError(f"导出产物不完整，请检查目录: {target_out}")
+        # 用独占创建避免同时导出时互相覆盖，仅回滚本次发布的文件。
+        published = []
+        try:
+            for name in names:
+                dest = target_out / name
+                with dest.open("xb") as out:
+                    published.append(dest)
+                    with (stage / name).open("rb") as source:
+                        shutil.copyfileobj(source, out)
+        except BaseException:
+            for dest in published:
+                dest.unlink()
+            raise
 
     return ExportArtifacts(
-        netlist_path=netlist_path,
-        bom_path=bom_path,
-        pcb_layout_path=pcb_path if pcb_path.is_file() else None,
+        netlist_path=target_out / "netlist.json",
+        bom_path=target_out / "bom.csv",
+        pcb_layout_path=target_out / "pcb_layout.json" if include_pcb else None,
         project_name=str(val.get("projectName") or src_path.stem),
         source_sha256_before=fingerprint_before,
         source_sha256_after=fingerprint_after,

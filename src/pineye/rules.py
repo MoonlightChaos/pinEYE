@@ -15,6 +15,20 @@ class RuleSchemaError(ValueError):
     """规则文件结构或字段类型不合法时抛出。"""
 
 
+class _RuleLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key, _ in node.value:
+            if key.tag == "tag:yaml.org,2002:merge":
+                continue
+            if not isinstance(key, yaml.ScalarNode):
+                raise RuleSchemaError("规则字段名必须为标量")
+            if key.value in seen:
+                raise RuleSchemaError(f"第 {key.start_mark.line + 1} 行字段重复: {key.value}")
+            seen.add(key.value)
+        return super().construct_mapping(node, deep=deep)
+
+
 @dataclass(frozen=True)
 class PinEndpointSpec:
     """规则中引用的单个器件引脚。"""
@@ -104,6 +118,12 @@ class PinEyeRuleSet:
     pinmux_constraints: list[PinMuxGroup] = field(default_factory=list)
 
 
+def _check_keys(obj: dict, allowed: str, ctx: str) -> None:
+    unknown = obj.keys() - set(allowed.split())
+    if unknown:
+        raise RuleSchemaError(f"{ctx} 有未知字段: {', '.join(sorted(map(str, unknown)))}")
+
+
 def _req_str(obj: dict[str, Any], key: str, ctx: str) -> str:
     val = obj.get(key)
     if not isinstance(val, str) or not val.strip():
@@ -139,6 +159,7 @@ def _parse_severity(obj: dict[str, Any], ctx: str) -> SeverityType:
 def _parse_endpoint(raw: Any, ctx: str) -> PinEndpointSpec:
     if not isinstance(raw, dict):
         raise RuleSchemaError(f"{ctx} 必须为映射对象")
+    _check_keys(raw, "designator pin pin_name label", ctx)
     designator = _req_str(raw, "designator", ctx)
     pin = _opt_str(raw, "pin")
     pin_name = _opt_str(raw, "pin_name")
@@ -158,6 +179,7 @@ def _parse_via(raw_list: Any, ctx: str) -> list[ViaHopSpec]:
         item_ctx = f"{ctx}.via[{idx}]"
         if not isinstance(item, dict):
             raise RuleSchemaError(f"{item_ctx} 必须为映射对象")
+        _check_keys(item, "designator pins in_pin out_pin", item_ctx)
         designator = _req_str(item, "designator", item_ctx)
         if "pins" in item:
             pins = item["pins"]
@@ -180,21 +202,22 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
         raise RuleSchemaError(f"规则文件不存在: {rule_path}")
 
     try:
-        data = yaml.safe_load(rule_path.read_text(encoding="utf-8"))
+        data = yaml.load(rule_path.read_text(encoding="utf-8"), Loader=_RuleLoader)
     except (OSError, yaml.YAMLError) as exc:
         raise RuleSchemaError(f"规则 YAML 解析失败 ({rule_path}): {exc}") from exc
 
     if not isinstance(data, dict):
         raise RuleSchemaError("规则文件顶层必须为 YAML 对象")
 
+    _check_keys(data, "version project connections isolated_nets bom_rules pinmux_constraints", "规则顶层")
     version = data.get("version")
-    if version != 1:
+    if type(version) is not int or version != 1:
         raise RuleSchemaError(f"不支持的规则版本 version={version!r}，当前仅支持 version: 1")
 
     project = _opt_str(data, "project") or rule_path.stem
 
     connections: list[ConnectionRule] = []
-    raw_conns = data.get("connections") or []
+    raw_conns = data.get("connections", [])
     if not isinstance(raw_conns, list):
         raise RuleSchemaError("'connections' 必须为列表")
     for idx, item in enumerate(raw_conns):
@@ -203,6 +226,7 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
             raise RuleSchemaError(f"{ctx} 必须为对象")
         rid = _req_str(item, "id", ctx)
         name = _opt_str(item, "name") or rid
+        _check_keys(item, "id name from to via expected_net forbid_nets severity", ctx)
         source = _parse_endpoint(item.get("from"), f"{ctx}.from")
         target = _parse_endpoint(item.get("to"), f"{ctx}.to")
         via = _parse_via(item.get("via"), ctx)
@@ -224,7 +248,7 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
         )
 
     isolated_nets: list[IsolatedNetRule] = []
-    raw_iso = data.get("isolated_nets") or []
+    raw_iso = data.get("isolated_nets", [])
     if not isinstance(raw_iso, list):
         raise RuleSchemaError("'isolated_nets' 必须为列表")
     for idx, item in enumerate(raw_iso):
@@ -233,6 +257,7 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
             raise RuleSchemaError(f"{ctx} 必须为对象")
         rid = _req_str(item, "id", ctx)
         name = _opt_str(item, "name") or rid
+        _check_keys(item, "id name endpoints severity", ctx)
         eps_raw = item.get("endpoints")
         if not isinstance(eps_raw, list) or len(eps_raw) < 2:
             raise RuleSchemaError(f"{ctx}.endpoints 至少需要 2 个引脚端点")
@@ -247,7 +272,7 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
         )
 
     bom_rules: list[BomRule] = []
-    raw_bom = data.get("bom_rules") or []
+    raw_bom = data.get("bom_rules", [])
     if not isinstance(raw_bom, list):
         raise RuleSchemaError("'bom_rules' 必须为列表")
     for idx, item in enumerate(raw_bom):
@@ -256,6 +281,7 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
             raise RuleSchemaError(f"{ctx} 必须为对象")
         rid = _req_str(item, "id", ctx)
         name = _opt_str(item, "name") or rid
+        _check_keys(item, "id name designators allowed_mpns allowed_supplier_parts allowed_footprints allowed_parts dnp severity", ctx)
         designators = _opt_str_list(item, "designators", ctx)
         if not designators:
             raise RuleSchemaError(f"{ctx}.designators 不能为空")
@@ -264,19 +290,22 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
         allowed_footprints = _opt_str_list(item, "allowed_footprints", ctx)
 
         allowed_parts: list[AllowedPartPair] = []
-        raw_pairs = item.get("allowed_parts") or []
+        raw_pairs = item.get("allowed_parts", [])
         if not isinstance(raw_pairs, list):
             raise RuleSchemaError(f"{ctx}.allowed_parts 必须为列表")
         for p_idx, pair in enumerate(raw_pairs):
             if not isinstance(pair, dict):
                 raise RuleSchemaError(f"{ctx}.allowed_parts[{p_idx}] 必须为对象")
+            _check_keys(pair, "mpn supplier_part", f"{ctx}.allowed_parts[{p_idx}]")
             mpn = _opt_str(pair, "mpn")
             sp = _opt_str(pair, "supplier_part")
             if not mpn and not sp:
                 raise RuleSchemaError(f"{ctx}.allowed_parts[{p_idx}] 需至少包含 mpn 或 supplier_part")
             allowed_parts.append(AllowedPartPair(mpn=mpn, supplier_part=sp))
 
-        dnp = bool(item.get("dnp", False))
+        dnp = item.get("dnp", False)
+        if not isinstance(dnp, bool):
+            raise RuleSchemaError(f"{ctx}.dnp 必须为布尔值")
         if not dnp and not (allowed_mpns or allowed_supplier_parts or allowed_parts or allowed_footprints):
             raise RuleSchemaError(f"{ctx} 未配置任何允许的料号或封装约束")
 
@@ -295,13 +324,14 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
         )
 
     pinmux_constraints: list[PinMuxGroup] = []
-    raw_mux = data.get("pinmux_constraints") or []
+    raw_mux = data.get("pinmux_constraints", [])
     if not isinstance(raw_mux, list):
         raise RuleSchemaError("'pinmux_constraints' 必须为列表")
     for idx, item in enumerate(raw_mux):
         ctx = f"pinmux_constraints[{idx}]"
         if not isinstance(item, dict):
             raise RuleSchemaError(f"{ctx} 必须为对象")
+        _check_keys(item, "id designator description swappable_pins locked_pins", ctx)
         gid = _req_str(item, "id", ctx)
         des = _req_str(item, "designator", ctx)
         desc = _opt_str(item, "description") or gid
@@ -309,6 +339,12 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
         if len(swappable) < 2:
             raise RuleSchemaError(f"{ctx}.swappable_pins 至少需要 2 个可交换引脚")
         locked = _opt_str_list(item, "locked_pins", ctx)
+        if len(set(swappable)) != len(swappable):
+            raise RuleSchemaError(f"{ctx}.swappable_pins 含重复引脚")
+        for other in pinmux_constraints:
+            if other.designator == des and (set(other.swappable_pins) & set(swappable)
+                    or set(other.locked_pins) & set(swappable) or set(other.swappable_pins) & set(locked)):
+                raise RuleSchemaError(f"{ctx} 与 {other.id} 的引脚约束冲突")
         pinmux_constraints.append(
             PinMuxGroup(
                 id=gid,
@@ -319,6 +355,8 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
             )
         )
 
+    if not (connections or isolated_nets or bom_rules or pinmux_constraints):
+        raise RuleSchemaError("规则文件没有任何检查或优化约束")
     return PinEyeRuleSet(
         version=version,
         project=project,

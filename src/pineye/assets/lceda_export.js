@@ -39,7 +39,7 @@ const projectInfo = await eda.dmt_Project.getCurrentProjectInfo();
 
 const pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
 if (!pages || pages.length === 0) {
-  throw new Error('No schematic pages found in project');
+  throw new Error('EDA 会话未返回原理图页。请确认工程内有原理图；目录工程可改用同一版 .epro2 归档导出。');
 }
 
 const schTabId = await eda.dmt_EditorControl.openDocument(pages[0].uuid);
@@ -75,13 +75,13 @@ if (includePcb && eda.dmt_Pcb && eda.dmt_Pcb.getAllPcbsInfo) {
   if (pcbs && pcbs.length > 0) {
     const pcbTabId = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
     if (pcbTabId && (await eda.dmt_EditorControl.waitForDocumentReady(pcbTabId, 60000))) {
-      const rawComponents = await eda.pcb_PrimitiveComponent.getAll().catch(() => []);
+      const rawComponents = await eda.pcb_PrimitiveComponent.getAll();
       const components = [];
       for (const comp of Array.isArray(rawComponents) ? rawComponents : []) {
         const compId = comp.getState_PrimitiveId ? comp.getState_PrimitiveId() : comp.primitiveId;
         const des = comp.getState_Designator ? comp.getState_Designator() : (comp.designator || '');
         const rawPins = compId
-          ? await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(compId).catch(() => [])
+          ? await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(compId)
           : [];
         const pads = (Array.isArray(rawPins) ? rawPins : []).map((p) => ({
           primitiveId: p.getState_PrimitiveId ? p.getState_PrimitiveId() : p.primitiveId,
@@ -112,6 +112,10 @@ if (includePcb && eda.dmt_Pcb && eda.dmt_Pcb.getAllPcbsInfo) {
       pcbExported = await eda.sys_FileSystem.saveFileToFileSystem(outDir + '/', blob, 'pcb_layout.json');
     }
   }
+}
+
+if (includePcb && !pcbExported) {
+  throw new Error('Requested PCB layout could not be exported');
 }
 
 return {
