@@ -5,6 +5,7 @@ const epro2Path = args.epro2Path || '';
 const projDir = args.projDir || '';
 const includePcb = Boolean(args.includePcb);
 const inlineReturn = Boolean(args.inlineReturn);
+const edition = String(args.edition || 'lceda').toLowerCase();
 
 if (!inlineReturn && !outDir) {
   throw new Error('Missing args.outDir');
@@ -26,18 +27,27 @@ if (epro2Path) {
   if (!eproFile) {
     throw new Error('Failed to read epro2 file: ' + epro2Path);
   }
-  importedInfo = await eda.sys_FileManager.importProjectByProjectFile(
-    eproFile,
-    'JLCEDA Pro',
-    undefined,
-    {
-      operation: 'Offline Client Local Path',
-      folderPath: projDir,
-      fileFormat: 'eprj3',
+  const importTypes = edition === 'easyeda' ? ['EasyEDA Pro', 'JLCEDA Pro'] : ['JLCEDA Pro', 'EasyEDA Pro'];
+  let lastImportErr = null;
+  for (const fType of importTypes) {
+    try {
+      importedInfo = await eda.sys_FileManager.importProjectByProjectFile(
+        eproFile,
+        fType,
+        undefined,
+        {
+          operation: 'Offline Client Local Path',
+          folderPath: projDir,
+          fileFormat: 'eprj3',
+        }
+      );
+      if (importedInfo && importedInfo.uuid) break;
+    } catch (err) {
+      lastImportErr = err;
     }
-  );
+  }
   if (!importedInfo || !importedInfo.uuid) {
-    throw new Error('Failed to import epro2 project');
+    throw new Error('Failed to import epro2 project: ' + (lastImportErr ? lastImportErr.message : 'unknown'));
   }
   const opened = await eda.dmt_Project.openProject(importedInfo.uuid);
   if (!opened) {
@@ -84,9 +94,15 @@ try {
     throw new Error('Schematic page timed out waiting for ready');
   }
 
-  netJlc = await eda.sch_ManufactureData.getNetlistFile('pineye_netlist', 'JLCEDA');
+  const netTypes = edition === 'easyeda' ? ['EasyEDA', 'JLCEDA'] : ['JLCEDA', 'EasyEDA'];
+  for (const nType of netTypes) {
+    try {
+      netJlc = await eda.sch_ManufactureData.getNetlistFile('pineye_netlist', nType);
+      if (netJlc) break;
+    } catch (err) {}
+  }
   if (!netJlc) {
-    throw new Error('Failed to export JLCEDA netlist');
+    throw new Error('Failed to export JLCEDA/EasyEDA JSON netlist');
   }
 
   bomCsv = await eda.sch_ManufactureData.getBomFile('pineye_bom', 'csv');

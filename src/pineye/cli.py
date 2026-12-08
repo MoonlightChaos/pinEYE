@@ -50,7 +50,13 @@ def _add_eda_source_args(parser: argparse.ArgumentParser, allow_pcb: bool = Fals
     parser.add_argument("--bom", help="离线 BOM CSV/TSV 路径")
     if allow_pcb:
         parser.add_argument("--pcb", help="离线 PCB 布局导出 JSON 路径")
-    parser.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
+    parser.add_argument(
+        "--eda-bin",
+        "--lceda-bin",
+        dest="lceda_bin",
+        default="auto",
+        help="嘉立创 EDA / EasyEDA Pro CLI 路径或命令名（默认自动探测 lceda-pro / easyeda-pro）",
+    )
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -62,22 +68,22 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     # sessions
-    p_sess = sub.add_parser("sessions", help="查看当前已打开的嘉立创 EDA 桌面窗口会话")
-    p_sess.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
+    p_sess = sub.add_parser("sessions", help="查看当前已打开的嘉立创 EDA / EasyEDA Pro 桌面窗口会话")
+    p_sess.add_argument("--eda-bin", "--lceda-bin", dest="lceda_bin", default="auto", help="EDA CLI 路径或命令名（默认自动探测 lceda-pro / easyeda-pro）")
     p_sess.add_argument("--json", action="store_true", help="以 JSON 格式输出会话列表")
 
     # export
     p_export = sub.add_parser("export", help="从工程副本或已打开 EDA 窗口只读导出网表与 BOM")
     p_export.add_argument("--project", help="工程路径（.epro2 文件或 .eprj3 目录）")
-    p_export.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口")
+    p_export.add_argument("--live", action="store_true", help="直连当前已打开的 EDA 窗口")
     p_export.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
     p_export.add_argument("--out-dir", required=True, help="导出产物输出目录")
-    p_export.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
+    p_export.add_argument("--eda-bin", "--lceda-bin", dest="lceda_bin", default="auto", help="EDA CLI 路径或命令名（默认自动探测 lceda-pro / easyeda-pro）")
     p_export.add_argument("--include-pcb", action="store_true", help="同时导出 PCB 元件与焊盘布局快照")
 
     # check (V1 严格规则)
     p_check = sub.add_parser("check", help="离线读取网表、BOM 与规则文件执行严格规则校验（CI 友好）")
-    p_check.add_argument("--netlist", required=True, help="JLCEDA 格式网表 JSON 路径")
+    p_check.add_argument("--netlist", required=True, help="JLCEDA / EasyEDA JSON 网表路径")
     p_check.add_argument("--bom", required=True, help="BOM CSV/TSV 文件路径")
     p_check.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
     p_check.add_argument("--report", help="可选：Markdown 报告输出路径（不指定则打印到 stdout）")
@@ -85,12 +91,12 @@ def _build_parser() -> argparse.ArgumentParser:
     # run (V1 一键)
     p_run = sub.add_parser("run", help="一键在临时副本或已打开 EDA 窗口导出并执行严格规则校验")
     p_run.add_argument("--project", help="工程路径（.epro2 文件或 .eprj3 目录）")
-    p_run.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口")
+    p_run.add_argument("--live", action="store_true", help="直连当前已打开的 EDA 窗口")
     p_run.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
     p_run.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
     p_run.add_argument("--report", help="可选：Markdown 报告输出路径")
     p_run.add_argument("--export-dir", help="可选：保留导出中间文件的目录")
-    p_run.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
+    p_run.add_argument("--eda-bin", "--lceda-bin", dest="lceda_bin", default="auto", help="EDA CLI 路径或命令名（默认自动探测 lceda-pro / easyeda-pro）")
 
     # validate-rules
     p_val = sub.add_parser("validate-rules", help="仅校验规则 YAML 文件语法与结构")

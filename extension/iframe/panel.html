@@ -308,8 +308,14 @@
             if (!tab || !(await eda.dmt_EditorControl.waitForDocumentReady(tab, 30000))) {
               throw new Error('原理图加载超时');
             }
-            const netFile = await eda.sch_ManufactureData.getNetlistFile('pineye_net', 'JLCEDA');
-            if (!netFile) throw new Error('无法导出原理图网表');
+            let netFile = null;
+            for (const nt of ['JLCEDA', 'EasyEDA']) {
+              try {
+                netFile = await eda.sch_ManufactureData.getNetlistFile('pineye_net', nt);
+                if (netFile) break;
+              } catch (e) {}
+            }
+            if (!netFile) throw new Error('无法导出原理图网表 / Failed to export netlist');
             out.netlist = await netFile.text();
             const bomFile = await eda.sch_ManufactureData.getBomFile('pineye_bom', 'csv');
             if (bomFile) out.bomCsv = await decodeBomText(bomFile);

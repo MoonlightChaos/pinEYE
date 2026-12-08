@@ -1,9 +1,9 @@
 {
   "name": "pineye-assistant",
   "uuid": "9c2e8f4a1b7d4e58a3c6d9102f84e1b7",
-  "displayName": "全视之眼 (PinEye) 硬件复核助手",
-  "description": "面向原理图确认、布局后中期确认、投板前签核与 BOM 成本优化的四合一智能复核扩展，支持红黄绿灯评分、人工忽略与可选 AI / MCP 协同。",
-  "version": "0.3.0",
+  "displayName": "PinEye 全视之眼 (EasyEDA Pro & 立创EDA)",
+  "description": "Pre-fab schematic review, post-placement pin optimization, sign-off, and BOM cost optimization for EasyEDA Pro & LCEDA Pro. 支持原理图确认、布局中期确认、投板前签核与 BOM 成本优化。",
+  "version": "0.3.1",
   "publisher": "MoonlightChaos",
   "engines": {
     "eda": "^3.2.0"
@@ -97,7 +97,7 @@
   },
   "files": {
     "/js/index.js": "e688344f5a2cf4b2855d1e55bdd74bb6",
-    "/iframe/panel.html": "dd6598b52d5ca00fab98fa5efa0d570b",
+    "/iframe/panel.html": "e413a16a75b3f85a2aacb0e740ab0c19",
     "/images/logo.png": "898df9c6476a02436409098594bf9cfd"
   }
 }

@@ -13,14 +13,14 @@
 5. **四阶段评审、MCP 与扩展包验证**：
    - `review-schematic` / `review-placement` / `signoff` / `optimize-cost` 正常输出评分与红黄绿灯，黄灯确认忽略后分数与状态同步刷新（红灯不可忽略）；
    - `pineye mcp` STDIO JSON-RPC 正常响应 5 个工具；
-   - [pineye-assistant_v0.3.0.eext](./extension/dist/pineye-assistant_v0.3.0.eext) 压缩包清单 MD5 与脚本语法校验通过。
-6. **全量单元测试全通过**：7 个测试模块共 30 个单元测试用例全部通过。
+   - [pineye-assistant_v0.3.1.eext](./extension/dist/pineye-assistant_v0.3.1.eext) 压缩包清单 MD5 与脚本语法校验通过。
+6. **全量单元测试全通过**：8 个测试模块共 32 个单元测试用例全部通过。
 
 ---
 
 ## 二、 一键复现命令
 
-### 1. 运行全部单元测试（30 个用例）
+### 1. 运行全部单元测试（32 个用例）
 
 ```bash
 PYTHONPATH=src:. python3 -m unittest discover -s tests -v

@@ -110,7 +110,18 @@ def _run_lceda(lceda_bin: str, args: list[str], timeout: int = 120) -> dict:
     return envelope
 
 
-def _resolve_lceda_bin(cli_bin: str) -> str:
+DEFAULT_EDA_BINS = ("lceda-pro", "easyeda-pro")
+
+
+def _resolve_lceda_bin(cli_bin: str = "auto") -> str:
+    if not cli_bin or cli_bin == "auto":
+        for candidate_name in DEFAULT_EDA_BINS:
+            resolved = shutil.which(candidate_name)
+            if resolved:
+                return resolved
+        raise ExportError(
+            "未找到嘉立创 EDA / EasyEDA Pro CLI（已尝试 lceda-pro 与 easyeda-pro），请安装 V4.1.70+ 桌面客户端并确认其位于 PATH 中。"
+        )
     resolved = shutil.which(cli_bin)
     if resolved:
         return resolved
@@ -118,8 +129,12 @@ def _resolve_lceda_bin(cli_bin: str) -> str:
     if candidate.is_file():
         return str(candidate)
     raise ExportError(
-        f"未找到嘉立创 EDA 专业版 CLI '{cli_bin}'，请先安装 V4.1.70+ 桌面客户端并确认其位于 PATH 中。"
+        f"未找到 EDA CLI '{cli_bin}'，请先安装 V4.1.70+ 嘉立创 EDA / EasyEDA Pro 桌面客户端并确认其位于 PATH 中。"
     )
+
+
+def _detect_edition(resolved_bin: str) -> str:
+    return "easyeda" if "easyeda" in Path(resolved_bin).name.lower() else "lceda"
 
 
 def _get_export_script_path(scratch_dir: Path) -> Path:
@@ -169,7 +184,7 @@ def _publish_staged_artifacts(stage: Path, target_out: Path, names: list[str]) -
         raise
 
 
-def list_live_sessions(lceda_bin: str = "lceda-pro") -> list[LiveSessionInfo]:
+def list_live_sessions(lceda_bin: str = "auto") -> list[LiveSessionInfo]:
     """列出当前正在运行的嘉立创 EDA 桌面会话（status == 'alive'）。"""
     resolved_bin = _resolve_lceda_bin(lceda_bin)
     res = _run_lceda(resolved_bin, ["session", "list"], timeout=30)
@@ -222,7 +237,7 @@ def _select_live_session(lceda_bin: str, session_id: str | None) -> str:
 def export_live_session(
     out_dir: str | Path,
     session_id: str | None = None,
-    lceda_bin: str = "lceda-pro",
+    lceda_bin: str = "auto",
     include_pcb: bool = False,
 ) -> ExportArtifacts:
     """直连当前已打开的嘉立创 EDA 窗口只读导出网表、BOM 与可选 PCB 布局数据。"""
@@ -244,6 +259,7 @@ def export_live_session(
         invoke_args = {
             "inlineReturn": True,
             "includePcb": include_pcb,
+            "edition": _detect_edition(resolved_bin),
         }
         invoke_res = _run_lceda(
             resolved_bin,
@@ -310,7 +326,7 @@ def export_live_session(
 def export_project(
     project_path: str | Path,
     out_dir: str | Path,
-    lceda_bin: str = "lceda-pro",
+    lceda_bin: str = "auto",
     include_pcb: bool = False,
 ) -> ExportArtifacts:
     """在临时隔离副本上通过 lceda-pro 导出网表和 BOM，并校验原工程零改动。"""
@@ -346,6 +362,7 @@ def export_project(
         invoke_args: dict[str, object] = {
             "outDir": stage.as_posix(),
             "includePcb": include_pcb,
+            "edition": _detect_edition(resolved_bin),
         }
 
         if manifest is None:

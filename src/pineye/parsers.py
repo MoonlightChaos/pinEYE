@@ -207,12 +207,12 @@ def parse_bom_csv(path: str | Path) -> dict[str, BomEntry]:
         for des in designators:
             entries[des] = BomEntry(
                 designator=des,
-                footprint=row.get("Footprint", ""),
+                footprint=row.get("Footprint") or row.get("Package") or "",
                 value=row.get("Value", ""),
                 comment=row.get("Comment", ""),
-                manufacturer_part=row.get("Manufacturer Part", ""),
+                manufacturer_part=row.get("Manufacturer Part") or row.get("MPN") or "",
                 manufacturer=row.get("Manufacturer", ""),
-                supplier_part=row.get("Supplier Part", ""),
+                supplier_part=row.get("Supplier Part") or row.get("LCSC Part") or "",
                 supplier=row.get("Supplier", ""),
                 quantity=qty,
                 raw_designators=raw_des,
