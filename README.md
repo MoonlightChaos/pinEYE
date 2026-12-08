@@ -23,12 +23,15 @@
 
 ## 二、 核心特性
 
-- **严格只读与原工程零污染**：操作 `.epro2` 或 `.eprj3` 工程时，强制复制至临时沙盒副本并校验运行前后原工程 SHA-256 指纹，绝不改动原原理图、PCB 或 BOM。
-- **支持直连当前打开的 EDA 窗口（`--live` / `--session`）与副本隔离导出（`--project`）**：
-  - `sessions`：列出当前打开的嘉立创 EDA 桌面窗口会话；
-  - `run --live` / `optimize-pins --live`：无需手动另存工程，直接从你正在编辑的 EDA 窗口内存画布只读拉取网表、BOM 与 PCB 焊盘坐标并给出复核/优化报告（绝不关闭窗口或修改图元）；
-  - `export --project` / `run --project`：在无界面或自动化场景下，复制 `.epro2` 工程到临时沙盒无头导出并校验原工程 SHA-256 零改动；
-  - `check`：纯离线读取导出文件与规则 YAML 执行校验，毫秒级完成，无需桌面客户端即可接入 CI。
+- **全流程四阶段复核工作台（CLI + 嘉立创 EDA `.eext` 扩展 + 本地 MCP）**：
+  1. **原理图确认（`review-schematic`）**：结合 YAML 定制规则 + 通用硬件启发式（TX-TX 碰撞、电源/地短路、电容耐压核对、I2C 缺上拉、控制脚悬空、MCU 硬件外设未启用提醒）+ 官方 `SCH_Drc`，给出 **红/黄/绿灯与 0~100 评分**，支持黄灯**人工确认忽略**；
+  2. **布局后中期确认（`review-placement`）**：检查去耦电容/晶振与芯片距离，并在 `pinmux_constraints` 范围内计算减少飞线交叉（打结）与换层风险的引脚交换建议；
+  3. **投板前确认（`signoff`）**：汇总原理图、BOM 完整性、布局、未忽略告警与 `PCB_Drc`，输出 `GO` / `CONDITIONAL_GO` / `NO_GO` 投板结论；
+  4. **BOM 成本优化（`optimize-cost`）**：统计立创基础库（Basic）与扩展库（Extended）分布，定位会产生 SMT 换料费的扩展库阻容与同值多料号分散归一机会。
+- **支持三种接入方式**：
+  - **嘉立创 EDA 四按钮扩展插件（`extension/dist/*.eext`）**：安装后直接在 EDA 顶部菜单打开四按钮交互工作台，支持配置可选 DeepSeek/OpenAI API Key 或一键复制上下文给任意 AI；
+  - **本地 MCP Server（`pineye mcp`）**：通过标准 STDIO JSON-RPC 暴露 5 个工具给 Antigravity / Cursor / Claude 等客户端；
+  - **直连活动窗口（`--live` / `--session`）与副本隔离（`--project`）+ 纯离线 CI（`check`）**。
 - **确定性与 CI 友好退出码**：
   - 同一份工程数据 + 同一份规则重复运行，Markdown 报告字节级一致；
   - 采用 **Fail-Closed** 策略（规则引用的位号、引脚缺失即判失败，不静默跳过）；
@@ -91,7 +94,26 @@ PYTHONPATH=src python3 -m pineye run \
   --report /tmp/report.md
 ```
 
-### 4. 分步导出与离线布局优化（V2 只读建议）
+### 4. 启动本地服务、MCP 与嘉立创 EDA 四按钮扩展插件（`.eext`）
+
+1. **在嘉立创 EDA 客户端安装扩展**：打开 `设置 -> 扩展管理 -> 导入本地扩展`，选择 [extension/dist](./extension/dist) 下的 `.eext` 文件（或运行 `python3 extension/build_eext.py` 重新打包）。
+2. **启动本地 Bridge（推荐，解锁完整 YAML 规则、Pin 优化与同值归一）**：
+   ```bash
+   PYTHONPATH=src python3 -m pineye serve --port 18421 --ignores-file .pineye-ignores.json
+   ```
+3. **启动本地 MCP Server（给任意支持 MCP 的 AI 客户端调用）**：
+   ```bash
+   PYTHONPATH=src python3 -m pineye mcp
+   ```
+4. **命令行直接跑四阶段复核**：
+   ```bash
+   PYTHONPATH=src python3 -m pineye review-schematic --live --rules rules/cube.pineye.yaml
+   PYTHONPATH=src python3 -m pineye review-placement --live --rules rules/cube.pineye.yaml
+   PYTHONPATH=src python3 -m pineye signoff --live --rules rules/cube.pineye.yaml
+   PYTHONPATH=src python3 -m pineye optimize-cost --live
+   ```
+
+### 5. 分步导出与离线布局优化（V2 只读建议）
 
 ```bash
 # 先导出含 PCB 焊盘坐标的快照

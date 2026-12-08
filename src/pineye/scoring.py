@@ -1,0 +1,343 @@
+"""确定性红黄绿灯评分模型与四阶段综合评审流程（原理图 / 布局后 / 投板签核）。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Any, Literal
+
+from pineye.checker import run_checks
+from pineye.heuristics import (
+    ReviewFinding,
+    make_finding_key,
+    run_placement_heuristics,
+    run_schematic_heuristics,
+)
+from pineye.models import BomEntry, NetlistData
+from pineye.optimizer import PinOptimizationReport, explore_pin_optimizations
+from pineye.rules import PinEyeRuleSet
+
+TrafficLight = Literal["GREEN", "YELLOW", "RED"]
+SignoffVerdict = Literal["GO", "CONDITIONAL_GO", "NO_GO"]
+
+
+@dataclass(frozen=True)
+class ScoreSummary:
+    """红黄绿灯与 0~100 确定性评分摘要。"""
+
+    score: int
+    light: TrafficLight
+    error_count: int
+    warning_count: int
+    ignored_count: int
+
+
+@dataclass(frozen=True)
+class StageReviewResult:
+    """阶段评审统一返回结构（原理图确认 / 布局后中期确认 / 投板前签核）。"""
+
+    stage: Literal["schematic", "placement", "signoff"]
+    project_name: str
+    summary: ScoreSummary
+    findings: list[ReviewFinding]
+    optimization: PinOptimizationReport | None = None
+    verdict: SignoffVerdict | None = None
+    verdict_reason: str = ""
+    ai_summary: str = ""
+
+
+def apply_ignores_and_score(
+    raw_findings: list[ReviewFinding],
+    ignores: dict[str, dict[str, Any]] | None = None,
+) -> tuple[list[ReviewFinding], ScoreSummary]:
+    """应用人工忽略记录（仅限 warning）并计算确定性 0~100 评分与红黄绿灯。"""
+    ignore_map = ignores or {}
+    processed: list[ReviewFinding] = []
+    errors = 0
+    active_warnings = 0
+    ignored_warnings = 0
+
+    for item in raw_findings:
+        if item.severity == "warning" and item.ignorable and item.finding_key in ignore_map:
+            reason = str(ignore_map[item.finding_key].get("reason") or "已人工确认忽略")
+            processed.append(replace(item, ignored=True, hint=f"{item.hint}（已忽略：{reason}）".strip("（）")))
+            ignored_warnings += 1
+        else:
+            processed.append(item)
+            if item.severity == "error":
+                errors += 1
+            else:
+                active_warnings += 1
+
+    score = max(0, 100 - errors * 20 - active_warnings * 5)
+    if errors > 0:
+        light: TrafficLight = "RED"
+    elif active_warnings > 0:
+        light = "YELLOW"
+    else:
+        light = "GREEN"
+
+    return processed, ScoreSummary(
+        score=score,
+        light=light,
+        error_count=errors,
+        warning_count=active_warnings,
+        ignored_count=ignored_warnings,
+    )
+
+
+def _convert_rule_findings(
+    rules: PinEyeRuleSet,
+    netlist: NetlistData,
+    bom_entries: dict[str, BomEntry],
+) -> list[ReviewFinding]:
+    report = run_checks(rules, netlist, bom_entries)
+    items: list[ReviewFinding] = []
+    for f in report.findings:
+        if f.status != "FAIL":
+            continue
+        items.append(
+            ReviewFinding(
+                finding_key=make_finding_key(f.rule_id, f.designator, f.pin, f.actual),
+                rule_id=f.rule_id,
+                title=f.rule_name,
+                stage="schematic",
+                source="rule",
+                severity=f.severity,
+                designator=f.designator,
+                pin=f.pin,
+                expected=f.expected,
+                actual=f.actual,
+                hint=f.hint,
+                ignorable=(f.severity == "warning"),
+            )
+        )
+    return items
+
+
+def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
+    if not sch_drc:
+        return []
+    items: list[ReviewFinding] = []
+    for idx, err in enumerate(sch_drc):
+        if isinstance(err, str):
+            msg = err
+            sev = "error"
+            code = f"sch_drc_{idx}"
+        elif isinstance(err, dict):
+            raw_type = str(err.get("type") or err.get("errorType") or "error").lower()
+            sev = "warning" if "warn" in raw_type else "error"
+            msg = str(err.get("message") or err.get("msg") or err.get("errorMessage") or err)
+            code = str(err.get("rule") or err.get("code") or f"sch_drc_{idx}")
+        else:
+            continue
+        items.append(
+            ReviewFinding(
+                finding_key=make_finding_key(code, "SCH_DRC", "-", msg),
+                rule_id=code,
+                title="嘉立创 EDA 原理图 ERC/DRC 告警",
+                stage="schematic",
+                source="drc",
+                severity=sev,
+                designator="SCH",
+                pin="-",
+                expected="通过原理图电气规则检查",
+                actual=msg,
+                hint="来自官方 SCH_Drc 检查结果。",
+                ignorable=(sev == "warning"),
+            )
+        )
+    return items
+
+
+def _convert_pcb_drc(pcb_drc: dict[str, Any] | list[Any] | None) -> list[ReviewFinding]:
+    if not pcb_drc:
+        return []
+    raw_list: list[Any] = []
+    if isinstance(pcb_drc, list):
+        raw_list = pcb_drc
+    elif isinstance(pcb_drc, dict):
+        raw_list = list(pcb_drc.get("violations") or pcb_drc.get("errors") or [])
+
+    items: list[ReviewFinding] = []
+    for idx, v in enumerate(raw_list):
+        if isinstance(v, str):
+            msg, rule = v, f"pcb_drc_{idx}"
+        elif isinstance(v, dict):
+            msg = str(v.get("message") or v.get("description") or v.get("name") or v)
+            rule = str(v.get("ruleName") or v.get("type") or f"pcb_drc_{idx}")
+        else:
+            continue
+        items.append(
+            ReviewFinding(
+                finding_key=make_finding_key(rule, "PCB_DRC", "-", msg),
+                rule_id=rule,
+                title="嘉立创 EDA PCB DRC 违规",
+                stage="signoff",
+                source="drc",
+                severity="error",
+                designator="PCB",
+                pin="-",
+                expected="通过 PCB 设计规则检查（间距/未连飞线/线宽）",
+                actual=msg,
+                hint="来自官方 PCB_Drc 检查结果，投板前必须修复。",
+                ignorable=False,
+            )
+        )
+    return items
+
+
+def review_schematic(
+    netlist: NetlistData,
+    bom_entries: dict[str, BomEntry],
+    rules: PinEyeRuleSet | None = None,
+    ignores: dict[str, dict[str, Any]] | None = None,
+    sch_drc: list[Any] | None = None,
+) -> StageReviewResult:
+    """按钮 1：原理图确认（规则校验 + 通用启发式 + 可选 SCH DRC + 红黄绿灯评分）。"""
+    raw: list[ReviewFinding] = []
+    if rules is not None:
+        raw.extend(_convert_rule_findings(rules, netlist, bom_entries))
+    raw.extend(run_schematic_heuristics(netlist, bom_entries))
+    raw.extend(_convert_sch_drc(sch_drc))
+
+    findings, summary = apply_ignores_and_score(raw, ignores)
+    proj = rules.project if rules else (netlist.project_id or "SchematicProject")
+    return StageReviewResult(
+        stage="schematic",
+        project_name=proj,
+        summary=summary,
+        findings=findings,
+    )
+
+
+def review_placement(
+    netlist: NetlistData,
+    pcb_layout: dict[str, Any],
+    rules: PinEyeRuleSet | None = None,
+    ignores: dict[str, dict[str, Any]] | None = None,
+) -> StageReviewResult:
+    """按钮 2：布局后中期确认（几何布局合理性 + PinMux 飞线优化评估 + 评分红绿灯）。"""
+    raw = run_placement_heuristics(netlist, pcb_layout)
+    opt_report: PinOptimizationReport | None = None
+    if rules is not None and rules.pinmux_constraints:
+        opt_report = explore_pin_optimizations(rules, netlist, pcb_layout)
+        for grp in opt_report.groups:
+            if grp.improved:
+                saved_cross = grp.before.crossings - grp.after.crossings
+                actual = (
+                    f"可交换组 {grp.designator}[{grp.group_id}] 飞线交叉 {grp.before.crossings} -> {grp.after.crossings}"
+                    f"（可减少 {saved_cross} 处打结）"
+                )
+                raw.append(
+                    ReviewFinding(
+                        finding_key=make_finding_key("pin_swap_opt", grp.designator, grp.group_id, str(grp.after.crossings)),
+                        rule_id="placement_pin_swap_available",
+                        title="检测到可减少飞线交叉的引脚优化空间",
+                        stage="placement",
+                        source="layout",
+                        severity="warning",
+                        designator=grp.designator,
+                        pin=",".join(a.original_pin for a in grp.assignments if a.changed) or "-",
+                        expected="尽量减少飞线交叉与绕线打结",
+                        actual=actual,
+                        hint="可参考下方引脚优化建议表调整连线与固件 PinMux，或确认维持现状后忽略。",
+                        ignorable=True,
+                    )
+                )
+
+    findings, summary = apply_ignores_and_score(raw, ignores)
+    proj = rules.project if rules else str(pcb_layout.get("pcbName") or "PCBProject")
+    return StageReviewResult(
+        stage="placement",
+        project_name=proj,
+        summary=summary,
+        findings=findings,
+        optimization=opt_report,
+    )
+
+
+def pre_fab_signoff(
+    netlist: NetlistData,
+    bom_entries: dict[str, BomEntry],
+    pcb_layout: dict[str, Any] | None = None,
+    rules: PinEyeRuleSet | None = None,
+    ignores: dict[str, dict[str, Any]] | None = None,
+    sch_drc: list[Any] | None = None,
+    pcb_drc: dict[str, Any] | list[Any] | None = None,
+) -> StageReviewResult:
+    """按钮 3：投板前综合确认（汇总原理图 + 布局 + BOM 完整性 + DRC 并给出是否可投板建议）。"""
+    raw: list[ReviewFinding] = []
+    if rules is not None:
+        raw.extend(_convert_rule_findings(rules, netlist, bom_entries))
+    raw.extend(run_schematic_heuristics(netlist, bom_entries))
+    raw.extend(_convert_sch_drc(sch_drc))
+
+    opt_report: PinOptimizationReport | None = None
+    if pcb_layout is not None:
+        raw.extend(run_placement_heuristics(netlist, pcb_layout))
+        if rules is not None and rules.pinmux_constraints:
+            opt_report = explore_pin_optimizations(rules, netlist, pcb_layout)
+
+    raw.extend(_convert_pcb_drc(pcb_drc))
+
+    # BOM 下单完整性：已加入 BOM 的器件不可缺少封装，缺少 MPN/立创编号给黄灯
+    for des, bom in sorted(bom_entries.items()):
+        if bom.populate is False:
+            continue
+        if not bom.footprint:
+            raw.append(
+                ReviewFinding(
+                    finding_key=make_finding_key("bom_no_fp", des, "-", "empty_footprint"),
+                    rule_id="signoff_bom_missing_footprint",
+                    title="BOM 贴片器件缺少封装信息",
+                    stage="signoff",
+                    source="rule",
+                    severity="error",
+                    designator=des,
+                    pin="-",
+                    expected="非空 PCB 封装名",
+                    actual="Footprint 为空",
+                    hint="SMT 下单前必须补全器件封装。",
+                    ignorable=False,
+                )
+            )
+        if not bom.manufacturer_part and not bom.supplier_part:
+            raw.append(
+                ReviewFinding(
+                    finding_key=make_finding_key("bom_no_part", des, "-", "empty_part"),
+                    rule_id="signoff_bom_missing_part",
+                    title="BOM 器件缺少原厂型号与立创编号",
+                    stage="signoff",
+                    source="heuristic",
+                    severity="warning",
+                    designator=des,
+                    pin="-",
+                    expected="包含 Manufacturer Part 或立创编号 (Cxxxxx)",
+                    actual="型号与立创编号均为空",
+                    hint="若为无需贴片的测试座/排针或手动采购件，可确认忽略。",
+                    ignorable=True,
+                )
+            )
+
+    findings, summary = apply_ignores_and_score(raw, ignores)
+
+    if summary.light == "RED":
+        verdict: SignoffVerdict = "NO_GO"
+        reason = f"存在 {summary.error_count} 项红灯阻断问题，强烈建议修复后再投板。"
+    elif summary.light == "YELLOW":
+        verdict = "CONDITIONAL_GO"
+        reason = f"无红灯硬性错误，存在 {summary.warning_count} 项未忽略的黄灯提醒；人工确认风险可控后可以投板。"
+    else:
+        verdict = "GO"
+        reason = "原理图、BOM、布局及 DRC 复核均通过（绿灯），满足投板条件。"
+
+    proj = rules.project if rules else (netlist.project_id or "Project")
+    return StageReviewResult(
+        stage="signoff",
+        project_name=proj,
+        summary=summary,
+        findings=findings,
+        optimization=opt_report,
+        verdict=verdict,
+        verdict_reason=reason,
+    )

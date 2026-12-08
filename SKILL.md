@@ -65,3 +65,7 @@ pineye optimize-pins \
   --report <opt_report.md>
 ```
 向用户汇报优化前后的交叉数、跨层对数与飞线总长对比，并提醒：**如采纳交换建议，需同步修改原理图连线与固件 PinMux/GPIO 定义。**
+
+### 5. 四阶段评分、成本优化与本地 MCP 工具
+- 四阶段 CLI 子命令：`review-schematic`、`review-placement`、`signoff`、`optimize-cost`，以及 `ignore --ignores-file <path> --key <finding_key>`（仅黄灯可忽略，红灯不可忽略）。
+- 若以 MCP Server 模式连接（`pineye mcp`），可直接调用 `review_schematic`、`review_placement`、`pre_fab_signoff`、`optimize_bom_cost` 与 `ignore_warning`。

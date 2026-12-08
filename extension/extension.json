@@ -1,0 +1,103 @@
+{
+  "name": "pineye-assistant",
+  "uuid": "9c2e8f4a1b7d4e58a3c6d9102f84e1b7",
+  "displayName": "全视之眼 (PinEye) 硬件复核助手",
+  "description": "面向原理图确认、布局后中期确认、投板前签核与 BOM 成本优化的四合一智能复核扩展，支持红黄绿灯评分、人工忽略与可选 AI / MCP 协同。",
+  "version": "0.3.0",
+  "publisher": "MoonlightChaos",
+  "engines": {
+    "eda": "^3.2.0"
+  },
+  "license": "MIT",
+  "categories": "Other",
+  "keywords": [
+    "PinEye",
+    "Review",
+    "DRC",
+    "BOM",
+    "AI"
+  ],
+  "images": {
+    "logo": "./images/logo.png"
+  },
+  "activationEvents": {
+    "onStartupFinished": true
+  },
+  "entry": "js/index.js",
+  "headerMenus": {
+    "home": [
+      {
+        "id": "pineyeMenuHome",
+        "title": "全视之眼 PinEye",
+        "menuItems": [
+          {
+            "id": "pineyeOpenHome",
+            "title": "打开 PinEye 复核台",
+            "registerFn": "openPanel"
+          }
+        ]
+      }
+    ],
+    "sch": [
+      {
+        "id": "pineyeMenuSch",
+        "title": "全视之眼 PinEye",
+        "menuItems": [
+          {
+            "id": "pineyeOpenSch",
+            "title": "打开 PinEye 复核台",
+            "registerFn": "openPanel"
+          },
+          {
+            "id": "pineyeSchReview",
+            "title": "1. 原理图确认",
+            "registerFn": "runSchematicReview"
+          },
+          {
+            "id": "pineyeSchSignoff",
+            "title": "3. 投板前确认",
+            "registerFn": "runSignoff"
+          },
+          {
+            "id": "pineyeSchCost",
+            "title": "4. BOM 成本优化",
+            "registerFn": "runCostOpt"
+          }
+        ]
+      }
+    ],
+    "pcb": [
+      {
+        "id": "pineyeMenuPcb",
+        "title": "全视之眼 PinEye",
+        "menuItems": [
+          {
+            "id": "pineyeOpenPcb",
+            "title": "打开 PinEye 复核台",
+            "registerFn": "openPanel"
+          },
+          {
+            "id": "pineyePcbReview",
+            "title": "2. 布局后中期确认",
+            "registerFn": "runPlacementReview"
+          },
+          {
+            "id": "pineyePcbSignoff",
+            "title": "3. 投板前确认",
+            "registerFn": "runSignoff"
+          },
+          {
+            "id": "pineyePcbCost",
+            "title": "4. BOM 成本优化",
+            "registerFn": "runCostOpt"
+          }
+        ]
+      }
+    ]
+  },
+  "files": {
+    "/js/index.js": "e688344f5a2cf4b2855d1e55bdd74bb6",
+    "/iframe/panel.html": "dd6598b52d5ca00fab98fa5efa0d570b",
+    "/images/logo.png": "898df9c6476a02436409098594bf9cfd"
+  }
+}

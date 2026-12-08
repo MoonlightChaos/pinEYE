@@ -1,14 +1,31 @@
-"""确定性 Markdown 报告生成器。"""
+"""确定性 Markdown 报告与结构化 JSON 序列化器。"""
 
 from __future__ import annotations
 
+from dataclasses import asdict
+from typing import Any
+
+from pineye.cost import CostOptimizationReport
 from pineye.models import CheckFinding, CheckReport
 from pineye.optimizer import PinOptimizationReport
+from pineye.scoring import StageReviewResult
 
 CATEGORY_LABELS = {
     "connection": "引脚连接",
     "isolated_net": "网络隔离",
     "bom": "BOM 用料",
+}
+
+STAGE_TITLES = {
+    "schematic": "原理图确认报告",
+    "placement": "布局后中期确认报告",
+    "signoff": "投板前综合签核报告",
+}
+
+LIGHT_LABELS = {
+    "GREEN": "🟢 绿灯 (PASS)",
+    "YELLOW": "🟡 黄灯 (需确认/可优化)",
+    "RED": "🔴 红灯 (阻断错误)",
 }
 
 
@@ -34,9 +51,9 @@ def _render_table(findings: list[CheckFinding]) -> list[str]:
 
 
 def render_markdown_report(report: CheckReport) -> str:
-    """将校验结果渲染为内容完全确定（无随机字段/时间戳）的 Markdown 报告。"""
+    """将 V1 规则校验结果渲染为内容完全确定（无随机字段/时间戳）的 Markdown 报告。"""
     lines: list[str] = [
-        f"# 全视之眼（PinEye）原理图与 BOM 复核报告",
+        "# 全视之眼（PinEye）原理图与 BOM 复核报告",
         "",
         f"- **工程名称**：{report.project_name}",
         f"- **规则版本**：v{report.rule_version}",
@@ -78,24 +95,10 @@ def render_markdown_report(report: CheckReport) -> str:
     return "\n".join(lines)
 
 
-def render_optimization_markdown(opt_report: PinOptimizationReport) -> str:
-    """渲染布局后受 PinMux 约束的只读引脚优化建议报告。"""
-    lines: list[str] = [
-        "# 全视之眼（PinEye）布局后引脚连接优化探索报告（只读建议）",
-        "",
-        f"- **工程名称**：{opt_report.project_name}",
-        f"- **PCB 文档**：{opt_report.pcb_name}",
-        "- **安全提示**：本工具仅基于布局后焊盘坐标与 `pinmux_constraints` 给出优化建议，**不会自动修改原理图或 PCB**；若采纳建议，请同步更新原理图连线与固件 GPIO/PinMux 配置。",
-        "",
-    ]
-
-    if not opt_report.groups:
-        lines.append("当前规则文件中未配置 `pinmux_constraints`，暂无可探索的可交换引脚组。")
-        lines.append("")
-        return "\n".join(lines)
-
+def _optimization_lines(opt_report: PinOptimizationReport) -> list[str]:
+    lines: list[str] = []
     for grp in opt_report.groups:
-        lines.append(f"## 优化组 `[{grp.group_id}]` — {grp.designator}（{grp.description}）")
+        lines.append(f"### 优化组 `[{grp.group_id}]` — {grp.designator}（{grp.description}）")
         lines.append("")
         if grp.skipped_reason:
             lines.append(f"- **状态**：跳过（{grp.skipped_reason}）")
@@ -124,5 +127,144 @@ def render_optimization_markdown(opt_report: PinOptimizationReport) -> str:
                 f"| `{_esc(a.signal_net)}` | `{_esc(a.target_pad)}` | `{grp.designator}.{_esc(a.original_pin)}` | `{grp.designator}.{_esc(a.suggested_pin)}` | {flag} |"
             )
         lines.append("")
+    return lines
+
+
+def render_optimization_markdown(opt_report: PinOptimizationReport) -> str:
+    """渲染布局后受 PinMux 约束的只读引脚优化建议报告。"""
+    lines: list[str] = [
+        "# 全视之眼（PinEye）布局后引脚连接优化探索报告（只读建议）",
+        "",
+        f"- **工程名称**：{opt_report.project_name}",
+        f"- **PCB 文档**：{opt_report.pcb_name}",
+        "- **安全提示**：本工具仅基于布局后焊盘坐标与 `pinmux_constraints` 给出优化建议，**不会自动修改原理图或 PCB**；若采纳建议，请同步更新原理图连线与固件 GPIO/PinMux 配置。",
+        "",
+    ]
+    if not opt_report.groups:
+        lines.append("当前规则文件中未配置 `pinmux_constraints`，暂无可探索的可交换引脚组。")
+        lines.append("")
+        return "\n".join(lines)
+    lines.extend(_optimization_lines(opt_report))
+    return "\n".join(lines)
+
+
+def render_stage_review_markdown(review: StageReviewResult) -> str:
+    """渲染原理图确认 / 布局中期确认 / 投板前综合签核报告（含评分与红黄绿灯）。"""
+    title = STAGE_TITLES.get(review.stage, "工程复核报告")
+    light_str = LIGHT_LABELS.get(review.summary.light, review.summary.light)
+    lines: list[str] = [
+        f"# 全视之眼（PinEye）{title}",
+        "",
+        f"- **工程名称**：{review.project_name}",
+        f"- **综合状态**：**{light_str}**",
+        f"- **质量评分**：**{review.summary.score} / 100**",
+        f"- **问题统计**：红灯错误 {review.summary.error_count} 项 | 未忽略黄灯 {review.summary.warning_count} 项 | 已人工忽略 {review.summary.ignored_count} 项",
+    ]
+    if review.verdict:
+        lines.append(f"- **投板结论**：**{review.verdict}** — {review.verdict_reason}")
+    lines.append("")
+
+    active = [f for f in review.findings if not f.ignored]
+    ignored = [f for f in review.findings if f.ignored]
+
+    if active:
+        lines.extend(
+            [
+                "## 待处理问题明细",
+                "",
+                "| 灯号 | Key | 问题标题 | 位号 | 引脚 | 预期 | 实际 |",
+                "| --- | --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for item in active:
+            badge = "🔴 红灯" if item.severity == "error" else "🟡 黄灯"
+            lines.append(
+                f"| {badge} | `{item.finding_key}` | {_esc(item.title)} | `{_esc(item.designator)}` "
+                f"| `{_esc(item.pin)}` | {_esc(item.expected)} | {_esc(item.actual)} |"
+            )
+        lines.append("")
+
+    if ignored:
+        lines.extend(
+            [
+                "## 已人工确认忽略项",
+                "",
+                "| Key | 问题标题 | 位号 | 说明 |",
+                "| --- | --- | --- | --- |",
+            ]
+        )
+        for item in ignored:
+            lines.append(f"| `{item.finding_key}` | {_esc(item.title)} | `{_esc(item.designator)}` | {_esc(item.hint)} |")
+        lines.append("")
+
+    if review.optimization and review.optimization.groups:
+        lines.append("## 引脚连接优化评估")
+        lines.append("")
+        lines.extend(_optimization_lines(review.optimization))
+
+    if review.ai_summary:
+        lines.extend(["## AI 辅助工程解读", "", review.ai_summary, ""])
 
     return "\n".join(lines)
+
+
+def render_cost_markdown(report: CostOptimizationReport) -> str:
+    """渲染 BOM 成本与 SMT 工艺优化报告。"""
+    lines: list[str] = [
+        "# 全视之眼（PinEye）BOM 成本与 SMT 工艺优化报告",
+        "",
+        f"- **工程名称**：{report.project_name}",
+        f"- **BOM 种类总数**：{report.total_bom_lines} 种",
+        f"- **物料分类统计**：基础库 (Basic) {report.basic_part_lines} 种 | 扩展库 (Extended) {report.extended_part_lines} 种 | 未标注分类 {report.unknown_class_lines} 种",
+        "",
+    ]
+    if not report.opportunities:
+        lines.append("当前 BOM 未发现明显的同参多料号分散或扩展库换料优化项。")
+        lines.append("")
+    else:
+        lines.extend(
+            [
+                "## 优化机会明细",
+                "",
+                "| 类型 | 涉及位号 | 当前料号 | 封装 | 问题说明 | 优化建议 |",
+                "| --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for opp in report.opportunities:
+            des_str = ", ".join(opp.designators[:8]) + (" ..." if len(opp.designators) > 8 else "")
+            lines.append(
+                f"| `{opp.category}` | `{_esc(des_str)}` | `{_esc(opp.current_part)}` | `{_esc(opp.footprint)}` | {_esc(opp.detail)} | {_esc(opp.suggestion)} |"
+            )
+        lines.append("")
+
+    if report.ai_advice:
+        lines.extend(["## AI 选型与替代料建议", "", report.ai_advice, ""])
+
+    return "\n".join(lines)
+
+
+def stage_review_to_dict(review: StageReviewResult) -> dict[str, Any]:
+    return {
+        "stage": review.stage,
+        "projectName": review.project_name,
+        "summary": asdict(review.summary),
+        "verdict": review.verdict,
+        "verdictReason": review.verdict_reason,
+        "findings": [asdict(f) for f in review.findings],
+        "optimization": asdict(review.optimization) if review.optimization else None,
+        "aiSummary": review.ai_summary,
+        "markdown": render_stage_review_markdown(review),
+    }
+
+
+def cost_report_to_dict(report: CostOptimizationReport) -> dict[str, Any]:
+    return {
+        "projectName": report.project_name,
+        "totalBomLines": report.total_bom_lines,
+        "basicPartLines": report.basic_part_lines,
+        "extendedPartLines": report.extended_part_lines,
+        "unknownClassLines": report.unknown_class_lines,
+        "opportunities": [asdict(o) for o in report.opportunities],
+        "aiAdvice": report.ai_advice,
+        "markdown": render_cost_markdown(report),
+    }

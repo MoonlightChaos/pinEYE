@@ -114,6 +114,16 @@ def parse_netlist_json(path: str | Path) -> NetlistData:
                 if existing and existing.convert_to_pcb
                 else _clean(props.get("Convert to PCB"))
             ),
+            description=(
+                existing.description
+                if existing and existing.description
+                else _clean(props.get("Description"))
+            ),
+            jlcpcb_part_class=(
+                existing.jlcpcb_part_class
+                if existing and existing.jlcpcb_part_class
+                else _clean(props.get("JLCPCB Part Class"))
+            ),
             pins_by_number=pins_by_number,
             pins_by_name=pins_by_name,
         )

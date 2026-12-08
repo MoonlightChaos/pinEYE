@@ -1,4 +1,4 @@
-"""PinEye 命令行入口：sessions / export / check / run / validate-rules / optimize-pins。"""
+"""PinEye 命令行入口：sessions / export / check / run / review-* / signoff / optimize-* / ignore / mcp / serve。"""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pineye import __version__
 from pineye.checker import run_checks
+from pineye.cost import analyze_bom_cost
 from pineye.exporter import (
     ExportArtifacts,
     ExportError,
@@ -20,20 +21,42 @@ from pineye.exporter import (
     project_source,
     protect_output,
 )
+from pineye.http_bridge import serve_http_bridge
+from pineye.ignores import add_ignore, load_ignores
+from pineye.mcp_server import serve_stdio_mcp
 from pineye.optimizer import explore_pin_optimizations
 from pineye.parsers import parse_bom_csv, parse_netlist_json
-from pineye.reporter import render_markdown_report, render_optimization_markdown
+from pineye.reporter import (
+    cost_report_to_dict,
+    render_cost_markdown,
+    render_markdown_report,
+    render_optimization_markdown,
+    render_stage_review_markdown,
+    stage_review_to_dict,
+)
 from pineye.rules import RuleSchemaError, load_rules
+from pineye.scoring import pre_fab_signoff, review_placement, review_schematic
 
 EXIT_PASS = 0
 EXIT_CHECK_FAILED = 1
 EXIT_RUNTIME_ERROR = 2
 
 
+def _add_eda_source_args(parser: argparse.ArgumentParser, allow_pcb: bool = False) -> None:
+    parser.add_argument("--project", help="工程路径（.epro2 文件或 .eprj3 目录）")
+    parser.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口")
+    parser.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
+    parser.add_argument("--netlist", help="离线网表 JSON 路径")
+    parser.add_argument("--bom", help="离线 BOM CSV/TSV 路径")
+    if allow_pcb:
+        parser.add_argument("--pcb", help="离线 PCB 布局导出 JSON 路径")
+    parser.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pineye",
-        description="全视之眼 (PinEye) — 面向嘉立创 EDA 专业版的原理图设计意图与 BOM 只读校验工具",
+        description="全视之眼 (PinEye) — 嘉立创 EDA 原理图复核、布局优化、成本分析与 MCP/插件引擎",
     )
     parser.add_argument("--version", action="version", version=f"pineye {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -52,15 +75,15 @@ def _build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
     p_export.add_argument("--include-pcb", action="store_true", help="同时导出 PCB 元件与焊盘布局快照")
 
-    # check
-    p_check = sub.add_parser("check", help="离线读取网表、BOM 与规则文件执行校验（CI 友好）")
+    # check (V1 严格规则)
+    p_check = sub.add_parser("check", help="离线读取网表、BOM 与规则文件执行严格规则校验（CI 友好）")
     p_check.add_argument("--netlist", required=True, help="JLCEDA 格式网表 JSON 路径")
     p_check.add_argument("--bom", required=True, help="BOM CSV/TSV 文件路径")
     p_check.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
     p_check.add_argument("--report", help="可选：Markdown 报告输出路径（不指定则打印到 stdout）")
 
-    # run
-    p_run = sub.add_parser("run", help="一键在临时副本或已打开 EDA 窗口导出并执行规则校验")
+    # run (V1 一键)
+    p_run = sub.add_parser("run", help="一键在临时副本或已打开 EDA 窗口导出并执行严格规则校验")
     p_run.add_argument("--project", help="工程路径（.epro2 文件或 .eprj3 目录）")
     p_run.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口")
     p_run.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
@@ -73,16 +96,56 @@ def _build_parser() -> argparse.ArgumentParser:
     p_val = sub.add_parser("validate-rules", help="仅校验规则 YAML 文件语法与结构")
     p_val.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
 
-    # optimize-pins (V2)
+    # optimize-pins (V2 独立引脚优化)
     p_opt = sub.add_parser("optimize-pins", help="布局完成后探索受 PinMux 约束的只读引脚优化建议（V2）")
-    p_opt.add_argument("--netlist", help="JLCEDA 格式网表 JSON 路径（离线模式）")
-    p_opt.add_argument("--pcb", help="PCB 布局导出 JSON 路径（离线模式）")
-    p_opt.add_argument("--project", help="工程路径（从副本导出后直接优化）")
-    p_opt.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口直接分析布局")
-    p_opt.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
+    _add_eda_source_args(p_opt, allow_pcb=True)
     p_opt.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
     p_opt.add_argument("--report", help="可选：优化建议 Markdown 报告输出路径")
-    p_opt.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
+
+    # 按钮 1：review-schematic
+    p_rs = sub.add_parser("review-schematic", help="按钮 1【原理图确认】：规则 + 通用启发式 + 评分红黄绿灯")
+    _add_eda_source_args(p_rs, allow_pcb=False)
+    p_rs.add_argument("--rules", help="可选：PinEye YAML 规则文件路径")
+    p_rs.add_argument("--ignores", help="可选：人工忽略列表 JSON 文件路径")
+    p_rs.add_argument("--report", help="可选：Markdown 报告输出路径")
+    p_rs.add_argument("--json", action="store_true", help="以 JSON 格式输出评分与详情")
+
+    # 按钮 2：review-placement
+    p_rp = sub.add_parser("review-placement", help="按钮 2【布局后中期确认】：布局距离启发式 + Pin 优化 + 评分红黄绿灯")
+    _add_eda_source_args(p_rp, allow_pcb=True)
+    p_rp.add_argument("--rules", help="可选：PinEye YAML 规则文件路径")
+    p_rp.add_argument("--ignores", help="可选：人工忽略列表 JSON 文件路径")
+    p_rp.add_argument("--report", help="可选：Markdown 报告输出路径")
+    p_rp.add_argument("--json", action="store_true", help="以 JSON 格式输出评分与详情")
+
+    # 按钮 3：signoff
+    p_so = sub.add_parser("signoff", help="按钮 3【投板前确认】：综合原理图/BOM/布局/DRC 签核与投板建议")
+    _add_eda_source_args(p_so, allow_pcb=True)
+    p_so.add_argument("--rules", help="可选：PinEye YAML 规则文件路径")
+    p_so.add_argument("--ignores", help="可选：人工忽略列表 JSON 文件路径")
+    p_so.add_argument("--report", help="可选：Markdown 报告输出路径")
+    p_so.add_argument("--json", action="store_true", help="以 JSON 格式输出评分与签核结论")
+
+    # 按钮 4：optimize-cost
+    p_oc = sub.add_parser("optimize-cost", help="按钮 4【成本优化】：BOM 基础库覆盖率、扩展库提醒与同值多料号归一")
+    _add_eda_source_args(p_oc, allow_pcb=False)
+    p_oc.add_argument("--report", help="可选：Markdown 报告输出路径")
+    p_oc.add_argument("--json", action="store_true", help="以 JSON 格式输出优化建议")
+
+    # ignore
+    p_ign = sub.add_parser("ignore", help="人工确认忽略指定黄灯告警 Key（红灯不可忽略）")
+    p_ign.add_argument("--ignores-file", required=True, help="忽略列表 JSON 文件路径")
+    p_ign.add_argument("--key", required=True, help="待忽略的黄灯 finding_key")
+    p_ign.add_argument("--reason", default="人工确认无需处理", help="忽略原因说明")
+
+    # mcp
+    sub.add_parser("mcp", help="启动本地 STDIO MCP Server（暴露 4 大评审工具给任意 MCP 客户端）")
+
+    # serve
+    p_srv = sub.add_parser("serve", help="启动本地 HTTP Bridge 服务（供嘉立创 EDA 扩展面板调用）")
+    p_srv.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
+    p_srv.add_argument("--port", type=int, default=18421, help="监听端口（默认 18421）")
+    p_srv.add_argument("--ignores-file", help="可选：默认人工忽略列表 JSON 文件路径")
 
     return parser
 
@@ -152,6 +215,47 @@ def _acquire_eda_artifacts(
     )
 
 
+def _load_stage_inputs(args: argparse.Namespace, need_bom: bool, need_pcb: bool) -> tuple[object, dict, dict | None]:
+    use_eda = bool(getattr(args, "project", None) or getattr(args, "live", False) or getattr(args, "session", None))
+    has_offline = bool(getattr(args, "netlist", None) or getattr(args, "bom", None) or getattr(args, "pcb", None))
+    if use_eda and has_offline:
+        raise ExportError("离线参数 (--netlist/--bom/--pcb) 不能与 --project/--live/--session 混用")
+
+    if use_eda:
+        with tempfile.TemporaryDirectory(prefix="pineye_stage_") as tmp_out:
+            artifacts = _acquire_eda_artifacts(
+                project=args.project,
+                live=args.live,
+                session=args.session,
+                out_dir=tmp_out,
+                lceda_bin=args.lceda_bin,
+                include_pcb=need_pcb,
+            )
+            netlist = parse_netlist_json(artifacts.netlist_path)
+            bom = parse_bom_csv(artifacts.bom_path) if need_bom else {}
+            pcb = (
+                json.loads(artifacts.pcb_layout_path.read_text(encoding="utf-8"))
+                if artifacts.pcb_layout_path
+                else None
+            )
+            return netlist, bom, pcb
+
+    net_arg = getattr(args, "netlist", None)
+    bom_arg = getattr(args, "bom", None)
+    pcb_arg = getattr(args, "pcb", None)
+    if not net_arg:
+        raise ExportError("请提供离线文件 (--netlist ...)，或使用 --live / --project")
+    if need_bom and not bom_arg:
+        raise ExportError("离线模式下缺少 --bom 参数")
+    if need_pcb and not pcb_arg:
+        raise ExportError("离线模式下缺少 --pcb 参数")
+
+    netlist = parse_netlist_json(net_arg)
+    bom = parse_bom_csv(bom_arg) if bom_arg else {}
+    pcb = json.loads(Path(pcb_arg).read_text(encoding="utf-8")) if pcb_arg else None
+    return netlist, bom, pcb
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI 主入口，返回标准化退出码（0=通过，1=校验失败，2=运行错误）。"""
     parser = _build_parser()
@@ -162,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
             inputs = [
                 Path(value)
                 for key, value in vars(args).items()
-                if key in {"project", "rules", "netlist", "bom", "pcb"} and value is not None
+                if key in {"project", "rules", "netlist", "bom", "pcb", "ignores"} and value is not None
             ]
             if args.command == "run" and getattr(args, "project", None):
                 inputs.append(project_source(Path(args.project)))
@@ -196,7 +300,9 @@ def main(argv: list[str] | None = None) -> int:
                 print("当前没有活动中的嘉立创 EDA 会话。")
             else:
                 for s in sessions:
-                    print(f"{s.session_id}\torigin={s.origin}\theadless={s.headless}\ttitle={s.title or '-'}\tpath={s.path or '-'}")
+                    print(
+                        f"{s.session_id}\torigin={s.origin}\theadless={s.headless}\ttitle={s.title or '-'}\tpath={s.path or '-'}"
+                    )
             return EXIT_PASS
 
         if args.command == "validate-rules":
@@ -265,31 +371,61 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "optimize-pins":
             rules = load_rules(args.rules)
-            use_eda = bool(args.project or args.live or args.session)
-            if use_eda:
-                if args.netlist or args.pcb:
-                    raise ExportError("离线参数 (--netlist/--pcb) 不能与 --project/--live/--session 混用")
-                with tempfile.TemporaryDirectory(prefix="pineye_opt_") as tmp_out:
-                    artifacts = _acquire_eda_artifacts(
-                        project=args.project,
-                        live=args.live,
-                        session=args.session,
-                        out_dir=tmp_out,
-                        lceda_bin=args.lceda_bin,
-                        include_pcb=True,
-                    )
-                    assert artifacts.pcb_layout_path is not None
-                    netlist = parse_netlist_json(artifacts.netlist_path)
-                    pcb_data = json.loads(artifacts.pcb_layout_path.read_text(encoding="utf-8"))
-            else:
-                if not args.netlist or not args.pcb:
-                    raise ExportError("离线模式需要同时提供 --netlist 与 --pcb，或使用 --live / --project 直连 EDA")
-                netlist = parse_netlist_json(args.netlist)
-                pcb_data = json.loads(Path(args.pcb).read_text(encoding="utf-8"))
-
+            netlist, _, pcb_data = _load_stage_inputs(args, need_bom=False, need_pcb=True)
+            assert pcb_data is not None
             opt_report = explore_pin_optimizations(rules, netlist, pcb_data)
             markdown = render_optimization_markdown(opt_report)
             _write_or_print_report(markdown, args.report)
+            return EXIT_PASS
+
+        if args.command in ("review-schematic", "review-placement", "signoff"):
+            rules = load_rules(args.rules) if args.rules else None
+            ignores = load_ignores(args.ignores)
+            if args.command == "review-schematic":
+                netlist, bom, _ = _load_stage_inputs(args, need_bom=True, need_pcb=False)
+                res = review_schematic(netlist, bom, rules=rules, ignores=ignores)
+            elif args.command == "review-placement":
+                netlist, _, pcb_data = _load_stage_inputs(args, need_bom=False, need_pcb=True)
+                assert pcb_data is not None
+                res = review_placement(netlist, pcb_data, rules=rules, ignores=ignores)
+            else:
+                has_pcb_source = bool(args.pcb or args.project or args.live or args.session)
+                netlist, bom, pcb_data = _load_stage_inputs(args, need_bom=True, need_pcb=has_pcb_source)
+                res = pre_fab_signoff(netlist, bom, pcb_layout=pcb_data, rules=rules, ignores=ignores)
+
+            output_text = (
+                json.dumps(stage_review_to_dict(res), ensure_ascii=False, indent=2)
+                if args.json
+                else render_stage_review_markdown(res)
+            )
+            _write_or_print_report(output_text, args.report)
+            return EXIT_PASS if res.summary.error_count == 0 else EXIT_CHECK_FAILED
+
+        if args.command == "optimize-cost":
+            netlist, bom, _ = _load_stage_inputs(args, need_bom=True, need_pcb=False)
+            cost_res = analyze_bom_cost(netlist, bom)
+            output_text = (
+                json.dumps(cost_report_to_dict(cost_res), ensure_ascii=False, indent=2)
+                if args.json
+                else render_cost_markdown(cost_res)
+            )
+            _write_or_print_report(output_text, args.report)
+            return EXIT_PASS
+
+        if args.command == "ignore":
+            updated = add_ignore(args.ignores_file, args.key, reason=args.reason)
+            print(f"已忽略黄灯条目 '{args.key}'，当前共有 {len(updated)} 条忽略记录 ({args.ignores_file})")
+            return EXIT_PASS
+
+        if args.command == "mcp":
+            return serve_stdio_mcp()
+
+        if args.command == "serve":
+            serve_http_bridge(
+                host=args.host,
+                port=args.port,
+                ignores_path=Path(args.ignores_file) if args.ignores_file else None,
+            )
             return EXIT_PASS
 
         return EXIT_RUNTIME_ERROR

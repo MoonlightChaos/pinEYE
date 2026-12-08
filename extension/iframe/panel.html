@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全视之眼 (PinEye) 硬件复核与降本工作台</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #e2e6ee;
+      --text: #1e2430;
+      --muted: #647084;
+      --primary: #2563eb;
+      --green: #16a34a;
+      --yellow: #d97706;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px 16px 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .header h1 { font-size: 16px; margin: 0; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .action-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 8px;
+      padding: 10px 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: all .15s ease;
+    }
+    .action-btn:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(37,99,235,.1); }
+    .action-btn:disabled { opacity: .6; cursor: wait; }
+    .action-btn .t { font-weight: 600; font-size: 13px; display: block; }
+    .action-btn .d { font-size: 11px; color: var(--muted); margin-top: 3px; display: block; }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .mini-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .status-pill {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+    }
+    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .field input, .field textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    .score-banner {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .light-badge {
+      font-size: 15px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      color: #fff;
+    }
+    .light-GREEN { background: var(--green); }
+    .light-YELLOW { background: var(--yellow); }
+    .light-RED { background: var(--red); }
+    .score-num { font-size: 24px; font-weight: 700; }
+    .finding {
+      border-left: 4px solid var(--border);
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      background: #fafbfc;
+      border-radius: 0 6px 6px 0;
+    }
+    .finding.error { border-left-color: var(--red); }
+    .finding.warning { border-left-color: var(--yellow); }
+    .finding.ignored { opacity: .6; border-left-color: #9ca3af; }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .finding-title { font-weight: 600; }
+    .finding-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    th { background: #f8fafc; }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #f8fafc;
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      margin: 6px 0 0;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>全视之眼 (PinEye) 硬件复核与降本工作台</h1>
+      <div class="sub">面向原理图确认 · 布局中期确认 · 投板前签核 · BOM 成本优化（全只读，不修改原图）</div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="action-btn" data-action="schematic">
+      <span class="t">1. 原理图确认</span>
+      <span class="d">错接/耐压红灯 · 硬件外设黄灯 · 评分</span>
+    </button>
+    <button class="action-btn" data-action="placement">
+      <span class="t">2. 布局后中期确认</span>
+      <span class="d">去耦/晶振距离 · Pin优化 · 红绿灯</span>
+    </button>
+    <button class="action-btn" data-action="signoff">
+      <span class="t">3. 投板前确认</span>
+      <span class="d">综合DRC/BOM/规则 · 投板建议</span>
+    </button>
+    <button class="action-btn" data-action="cost">
+      <span class="t">4. 成本优化</span>
+      <span class="d">基础库替代 · 同参料号归一 · AI建议</span>
+    </button>
+  </div>
+
+  <div class="toolbar">
+    <button class="mini-btn" id="btnToggleSettings">⚙️ 配置引擎 / API Key / 项目规则</button>
+    <button class="mini-btn" id="btnCopyPrompt">📋 一键复制 AI 复核提示词</button>
+    <button class="mini-btn" id="btnClearIgnores">🧹 清空本扩展忽略记录</button>
+    <span class="status-pill" id="engineStatus">检测本地 PinEye 服务中...</span>
+  </div>
+
+  <div class="card hidden" id="settingsPanel">
+    <div class="settings-grid">
+      <div class="field">
+        <label>本地 PinEye Bridge 地址（运行 `pineye serve` 开启完整规则与 Pin 优化）</label>
+        <input id="cfgBridgeUrl" type="text" value="http://127.0.0.1:18421" />
+      </div>
+      <div class="field">
+        <label>AI 接口地址（OpenAI 兼容，默认 DeepSeek）</label>
+        <input id="cfgAiBaseUrl" type="text" value="https://api.deepseek.com/v1" />
+      </div>
+      <div class="field">
+        <label>AI API Key（可选，仅保存在本地扩展存储；留空仍可完整使用本地复核）</label>
+        <input id="cfgAiKey" type="password" placeholder="sk-..." />
+      </div>
+      <div class="field">
+        <label>模型名称</label>
+        <input id="cfgAiModel" type="text" value="deepseek-chat" />
+      </div>
+    </div>
+    <div class="field" style="margin-top:8px;">
+      <label>工程规则 YAML（可选，粘贴 `.pineye.yaml` 内容启用定制引脚与白名单规则）</label>
+      <textarea id="cfgRulesYaml" rows="5" placeholder="version: 1&#10;project: MyBoard&#10;connections: ..."></textarea>
+    </div>
+    <div style="margin-top:8px; display:flex; gap:8px;">
+      <button class="mini-btn" id="btnSaveSettings">💾 保存配置</button>
+    </div>
+  </div>
+
+  <div id="resultArea" class="card">
+    <div style="color:var(--muted);">点击上方任意按钮开始只读采集当前嘉立创 EDA 工程数据并生成复核报告。</div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_CFG = 'pineye_ext_config_v1';
+      const STORAGE_IGNORES = 'pineye_ext_ignores_v1';
+      const PENDING_ACTION_KEY = 'pineye_pending_action';
+
+      let lastReportData = null;
+      let lastMode = '';
+      let config = {
+        bridgeUrl: 'http://127.0.0.1:18421',
+        aiBaseUrl: 'https://api.deepseek.com/v1',
+        aiKey: '',
+        aiModel: 'deepseek-chat',
+        rulesYaml: '',
+      };
+      let ignores = {};
+
+      const el = (id) => document.getElementById(id);
+      const resultArea = el('resultArea');
+      const engineStatus = el('engineStatus');
+
+      function escHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      async function loadState() {
+        try {
+          if (typeof eda !== 'undefined' && eda.sys_Storage) {
+            const savedCfg = await eda.sys_Storage.getExtensionUserConfig(STORAGE_CFG);
+            if (savedCfg && typeof savedCfg === 'object') {
+              config = Object.assign({}, config, savedCfg);
+            }
+            const savedIgn = await eda.sys_Storage.getExtensionUserConfig(STORAGE_IGNORES);
+            if (savedIgn && typeof savedIgn === 'object') {
+              ignores = savedIgn;
+            }
+          }
+        } catch (e) {}
+        el('cfgBridgeUrl').value = config.bridgeUrl;
+        el('cfgAiBaseUrl').value = config.aiBaseUrl;
+        el('cfgAiKey').value = config.aiKey;
+        el('cfgAiModel').value = config.aiModel;
+        el('cfgRulesYaml').value = config.rulesYaml;
+      }
+
+      async function checkBridgeHealth() {
+        try {
+          const r = await fetch(config.bridgeUrl.replace(/\/$/, '') + '/health');
+          if (r.ok) {
+            const j = await r.json();
+            engineStatus.textContent = '🟢 已连接本地 PinEye 引擎 v' + (j.version || '');
+            return true;
+          }
+        } catch (e) {}
+        engineStatus.textContent = '🟡 本地 Bridge 未启动（当前使用扩展内置离线引擎）';
+        return false;
+      }
+
+      async function decodeBomText(file) {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+          return new TextDecoder('utf-16le').decode(buf.subarray(2));
+        }
+        if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+          return new TextDecoder('utf-16be').decode(buf.subarray(2));
+        }
+        return new TextDecoder('utf-8').decode(buf);
+      }
+
+      async function collectEdaSnapshot(needSch, needPcb, needDrc) {
+        if (typeof eda === 'undefined') {
+          throw new Error('当前页面未处于嘉立创 EDA 扩展环境');
+        }
+        let prevTab = null;
+        if (eda.dmt_EditorControl && eda.dmt_EditorControl.getSplitScreenTree) {
+          const tree = await eda.dmt_EditorControl.getSplitScreenTree().catch(() => null);
+          (function find(n) {
+            if (!n || prevTab) return;
+            if (n.activeTabId) { prevTab = n.activeTabId; return; }
+            if (Array.isArray(n.children)) n.children.forEach(find);
+          })(tree);
+        }
+
+        const out = { netlist: null, bomCsv: '', pcbLayout: null, schDrc: null, pcbDrc: null };
+        try {
+          if (needSch) {
+            const pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
+            if (!pages || !pages.length) throw new Error('当前工程没有原理图页');
+            const tab = await eda.dmt_EditorControl.openDocument(pages[0].uuid);
+            if (!tab || !(await eda.dmt_EditorControl.waitForDocumentReady(tab, 30000))) {
+              throw new Error('原理图加载超时');
+            }
+            const netFile = await eda.sch_ManufactureData.getNetlistFile('pineye_net', 'JLCEDA');
+            if (!netFile) throw new Error('无法导出原理图网表');
+            out.netlist = await netFile.text();
+            const bomFile = await eda.sch_ManufactureData.getBomFile('pineye_bom', 'csv');
+            if (bomFile) out.bomCsv = await decodeBomText(bomFile);
+            if (needDrc && eda.sch_Drc && eda.sch_Drc.check) {
+              out.schDrc = await eda.sch_Drc.check(true, false, true).catch(() => null);
+            }
+          }
+          if (needPcb) {
+            const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+            if (!pcbs || !pcbs.length) {
+              if (!needSch) throw new Error('当前工程没有 PCB 文档');
+            } else {
+              const ptab = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
+              if (ptab && (await eda.dmt_EditorControl.waitForDocumentReady(ptab, 30000))) {
+                const rawComps = await eda.pcb_PrimitiveComponent.getAll();
+                const components = [];
+                for (const c of Array.isArray(rawComps) ? rawComps : []) {
+                  const cid = c.getState_PrimitiveId ? c.getState_PrimitiveId() : c.primitiveId;
+                  const des = c.getState_Designator ? c.getState_Designator() : (c.designator || '');
+                  const pins = cid ? await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(cid) : [];
+                  const pads = (Array.isArray(pins) ? pins : []).map((p) => ({
+                    padNumber: p.getState_PadNumber ? p.getState_PadNumber() : (p.padNumber || ''),
+                    net: p.getState_Net ? p.getState_Net() : (p.net || ''),
+                    x: p.getState_X ? p.getState_X() : p.x,
+                    y: p.getState_Y ? p.getState_Y() : p.y,
+                    layer: p.getState_Layer ? p.getState_Layer() : p.layer,
+                  }));
+                  components.push({
+                    designator: des,
+                    x: c.getState_X ? c.getState_X() : c.x,
+                    y: c.getState_Y ? c.getState_Y() : c.y,
+                    layer: c.getState_Layer ? c.getState_Layer() : c.layer,
+                    pads,
+                  });
+                }
+                out.pcbLayout = {
+                  pcbName: pcbs[0].name,
+                  componentCount: components.length,
+                  padCount: components.reduce((a, b) => a + b.pads.length, 0),
+                  components,
+                };
+                if (needDrc && eda.pcb_Drc && eda.pcb_Drc.checkDetailed) {
+                  out.pcbDrc = await eda.pcb_Drc.checkDetailed().catch(() => null);
+                }
+              }
+            }
+          }
+        } finally {
+          if (prevTab && eda.dmt_EditorControl && eda.dmt_EditorControl.activateDocument) {
+            await eda.dmt_EditorControl.activateDocument(prevTab).catch(() => {});
+          }
+        }
+        return out;
+      }
+
+      // 纯前端内置离线兜底（未启动 `pineye serve` 时也能出红黄绿灯、评分与基础库分析）
+      function runBuiltinFallback(mode, snap) {
+        const netObj = typeof snap.netlist === 'string' ? JSON.parse(snap.netlist) : snap.netlist;
+        const comps = Object.values(netObj.components || {});
+        const findings = [];
+        const addFinding = (severity, rule_id, title, designator, pin, expected, actual, hint) => {
+          const key = (rule_id + '_' + designator + '_' + pin).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
+          const ignored = severity === 'warning' && Boolean(ignores[key]);
+          findings.push({ finding_key: key, rule_id, title, severity, designator, pin, expected, actual, hint, ignorable: severity === 'warning', ignored });
+        };
+
+        if (mode === 'cost') {
+          const groups = {};
+          let basic = 0, ext = 0, unk = 0;
+          for (const c of comps) {
+            const p = c.props || {};
+            if ((p['Add into BOM'] || '').toLowerCase() === 'no') continue;
+            const k = [p['Supplier Part'] || '', p['Manufacturer Part'] || '', p['FootprintName'] || ''].join('|');
+            if (!groups[k]) groups[k] = { p, des: [] };
+            groups[k].des.push(p.Designator);
+          }
+          const opportunities = [];
+          for (const g of Object.values(groups)) {
+            const cls = (g.p['JLCPCB Part Class'] || '').toLowerCase();
+            if (cls.includes('basic')) basic++;
+            else if (cls.includes('extended')) {
+              ext++;
+              if (g.des.every((d) => /^[RCDL]\d+$/i.test(d))) {
+                opportunities.push({
+                  category: 'extended_part',
+                  designators: g.des,
+                  current_part: (g.p['Manufacturer Part'] || '') + ' (' + (g.p['Supplier Part'] || '') + ')',
+                  footprint: g.p['FootprintName'] || '',
+                  detail: '扩展库器件将产生 SMT 换料费',
+                  suggestion: '建议替换为同参数同封装的 Basic Part 基础库物料',
+                });
+              }
+            } else unk++;
+          }
+          return {
+            projectName: netObj.projectId || '当前工程',
+            totalBomLines: Object.keys(groups).length,
+            basicPartLines: basic,
+            extendedPartLines: ext,
+            unknownClassLines: unk,
+            opportunities,
+            markdown: '内置离线模式统计完成（启动 `pineye serve` 可获得完整归一分析与 AI 选型建议）。',
+          };
+        }
+
+        // 原理图/投板前内置启发式：控制脚悬空 & SCH/PCB DRC
+        if (mode === 'schematic' || mode === 'signoff') {
+          for (const c of comps) {
+            const p = c.props || {};
+            const des = p.Designator || '';
+            if (!/^U/i.test(des)) continue;
+            for (const pin of Object.values(c.pinInfoMap || {})) {
+              const pname = String(pin.name || '').split('/')[0].trim();
+              if (/^(EN|NRST|RESET|RST|NRESET|BOOT\d*)$/i.test(pname) && !pin.net) {
+                addFinding('warning', 'builtin_ctrl_float', '关键控制/复位引脚悬空', des, pin.number + ' (' + pin.name + ')', '确定电平', '未连接网络', '确认内部是否有可靠上下拉。');
+              }
+            }
+          }
+          if (Array.isArray(snap.schDrc)) {
+            snap.schDrc.forEach((d, idx) => {
+              const msg = typeof d === 'string' ? d : (d.message || JSON.stringify(d));
+              const isWarn = typeof d === 'object' && String(d.type || '').toLowerCase().includes('warn');
+              addFinding(isWarn ? 'warning' : 'error', 'sch_drc_' + idx, '原理图 DRC 告警', 'SCH', '-', '通过 ERC', msg, '来自 EDA SCH_Drc');
+            });
+          }
+        }
+        if (mode === 'signoff' && snap.pcbDrc && Array.isArray(snap.pcbDrc.violations)) {
+          snap.pcbDrc.violations.forEach((v, idx) => {
+            addFinding('error', 'pcb_drc_' + idx, 'PCB DRC 违规', 'PCB', '-', '通过 DRC', v.message || JSON.stringify(v), '来自 EDA PCB_Drc');
+          });
+        }
+
+        const errors = findings.filter((f) => f.severity === 'error').length;
+        const warnings = findings.filter((f) => f.severity === 'warning' && !f.ignored).length;
+        const ignoredCount = findings.filter((f) => f.ignored).length;
+        const score = Math.max(0, 100 - errors * 20 - warnings * 5);
+        const light = errors > 0 ? 'RED' : (warnings > 0 ? 'YELLOW' : 'GREEN');
+        const verdict = mode === 'signoff' ? (light === 'RED' ? 'NO_GO' : (light === 'YELLOW' ? 'CONDITIONAL_GO' : 'GO')) : null;
+        return {
+          stage: mode,
+          projectName: netObj.projectId || '当前工程',
+          summary: { score, light, error_count: errors, warning_count: warnings, ignored_count: ignoredCount },
+          verdict,
+          verdictReason: verdict === 'GO' ? '通过' : (verdict === 'NO_GO' ? '存在红灯阻断问题' : '存在黄灯提醒，确认后可投板'),
+          findings,
+          markdown: '',
+        };
+      }
+
+      async function callLLMDirectIfConfigured(mode, report) {
+        if (!config.aiKey || report.aiSummary || report.aiAdvice) return;
+        try {
+          const base = config.aiBaseUrl.replace(/\/$/, '');
+          const url = base.endsWith('/chat/completions') ? base : base + '/chat/completions';
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + config.aiKey },
+            body: JSON.stringify({
+              model: config.aiModel || 'deepseek-chat',
+              temperature: 0.2,
+              messages: [
+                { role: 'system', content: '你是资深电子硬件工程师，请结合给出的复核报告数据，用简洁中文指出最关键的隐患或降本方向。' },
+                { role: 'user', content: JSON.stringify(report).slice(0, 6000) }
+              ]
+            })
+          });
+          if (resp.ok) {
+            const j = await resp.json();
+            const txt = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+            if (txt) {
+              if (mode === 'cost') report.aiAdvice = txt;
+              else report.aiSummary = txt;
+            }
+          }
+        } catch (e) {}
+      }
+
+      function renderCostResult(data) {
+        let html = `<div class="score-banner">
+          <div class="light-badge light-YELLOW">💰 BOM 成本优化</div>
+          <div><b>BOM 种类：</b>${data.totalBomLines} 种 &nbsp;|&nbsp; 基础库：${data.basicPartLines} &nbsp;|&nbsp; 扩展库：${data.extendedPartLines}</div>
+        </div>`;
+        if (data.opportunities && data.opportunities.length) {
+          html += `<table><thead><tr><th>类型</th><th>位号</th><th>当前料号</th><th>封装</th><th>说明与建议</th></tr></thead><tbody>`;
+          for (const o of data.opportunities) {
+            html += `<tr><td><code>${escHtml(o.category)}</code></td><td><code>${escHtml((o.designators || []).slice(0,6).join(', '))}</code></td><td><code>${escHtml(o.current_part)}</code></td><td>${escHtml(o.footprint)}</td><td>${escHtml(o.detail)}<br/><b>建议：</b>${escHtml(o.suggestion)}</td></tr>`;
+          }
+          html += `</tbody></table>`;
+        } else {
+          html += `<p style="margin-top:10px;color:var(--green);">未发现明显的扩展库阻容换料费或同值分散料号。</p>`;
+        }
+        if (data.aiAdvice) {
+          html += `<div style="margin-top:10px;"><b>🤖 AI 替代选型建议：</b><pre>${escHtml(data.aiAdvice)}</pre></div>`;
+        }
+        resultArea.innerHTML = html;
+      }
+
+      function renderStageResult(data) {
+        const s = data.summary || { score: 100, light: 'GREEN', error_count: 0, warning_count: 0, ignored_count: 0 };
+        const lightTxt = s.light === 'GREEN' ? '🟢 绿灯 PASS' : (s.light === 'YELLOW' ? '🟡 黄灯 需确认' : '🔴 红灯 错误');
+        let html = `<div class="score-banner">
+          <div class="light-badge light-${s.light}">${lightTxt}</div>
+          <div class="score-num">${s.score} <span style="font-size:13px;color:var(--muted);">/ 100</span></div>
+          <div>红灯 ${s.error_count} 项 · 未忽略黄灯 ${s.warning_count} 项 · 已忽略 ${s.ignored_count} 项</div>
+        </div>`;
+        if (data.verdict) {
+          html += `<p style="margin:8px 0;"><b>投板结论：${escHtml(data.verdict)}</b> — ${escHtml(data.verdictReason)}</p>`;
+        }
+        const items = data.findings || [];
+        if (items.length) {
+          html += `<div style="margin-top:10px;">`;
+          for (const f of items) {
+            const cls = f.ignored ? 'warning ignored' : f.severity;
+            const icon = f.severity === 'error' ? '🔴' : (f.ignored ? '⚪' : '🟡');
+            html += `<div class="finding ${cls}">
+              <div class="finding-head">
+                <span class="finding-title">${icon} ${escHtml(f.title)} <code>${escHtml(f.designator)}</code> (${escHtml(f.pin)})</span>
+                ${(f.ignorable && !f.ignored) ? `<button class="mini-btn" data-ignore="${escHtml(f.finding_key)}">确认忽略</button>` : (f.ignored ? '<span style="font-size:11px;color:var(--muted);">已人工忽略</span>' : '')}
+              </div>
+              <div class="finding-meta">预期：${escHtml(f.expected)} ｜ 实际：${escHtml(f.actual)}<br/>建议：${escHtml(f.hint)}</div>
+            </div>`;
+          }
+          html += `</div>`;
+        } else {
+          html += `<p style="margin-top:10px;color:var(--green);">全部检查项均通过，未发现异常！</p>`;
+        }
+        if (data.optimization && data.optimization.groups && data.optimization.groups.length) {
+          html += `<div style="margin-top:10px;"><b>📐 引脚分配优化评估：</b>`;
+          for (const g of data.optimization.groups) {
+            if (g.skipped_reason) {
+              html += `<p class="sub">${escHtml(g.designator)}: ${escHtml(g.skipped_reason)}</p>`;
+            } else {
+              html += `<p class="sub"><b>${escHtml(g.designator)} (${escHtml(g.group_id)})</b>：飞线交叉 ${g.before.crossings} → ${g.after.crossings}，欧氏总长 ${g.before.total_euclidean_mil} → ${g.after.total_euclidean_mil} mil</p>`;
+            }
+          }
+          html += `</div>`;
+        }
+        if (data.aiSummary) {
+          html += `<div style="margin-top:10px;"><b>🤖 AI 工程解读：</b><pre>${escHtml(data.aiSummary)}</pre></div>`;
+        }
+        resultArea.innerHTML = html;
+
+        resultArea.querySelectorAll('[data-ignore]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const key = btn.getAttribute('data-ignore');
+            ignores[key] = { reason: 'EDA 面板人工确认忽略' };
+            if (typeof eda !== 'undefined' && eda.sys_Storage) {
+              await eda.sys_Storage.setExtensionUserConfig(STORAGE_IGNORES, ignores).catch(() => {});
+            }
+            if (lastMode) void runAction(lastMode);
+          });
+        });
+      }
+
+      async function runAction(mode) {
+        lastMode = mode;
+        const buttons = document.querySelectorAll('.action-btn');
+        buttons.forEach((b) => (b.disabled = true));
+        resultArea.innerHTML = '<div>正在从嘉立创 EDA 只读采集当前工程数据并运行复核，请稍候...</div>';
+
+        try {
+          const needSch = true;
+          const needPcb = (mode === 'placement' || mode === 'signoff');
+          const needDrc = (mode === 'schematic' || mode === 'signoff');
+          const snap = await collectEdaSnapshot(needSch, needPcb, needDrc);
+
+          const endpointMap = {
+            schematic: '/api/review-schematic',
+            placement: '/api/review-placement',
+            signoff: '/api/pre-fab-signoff',
+            cost: '/api/optimize-cost',
+          };
+
+          let data = null;
+          try {
+            const resp = await fetch(config.bridgeUrl.replace(/\/$/, '') + endpointMap[mode], {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                netlist: snap.netlist,
+                bomCsv: snap.bomCsv,
+                pcbLayout: snap.pcbLayout,
+                schDrc: snap.schDrc,
+                pcbDrc: snap.pcbDrc,
+                rulesYaml: config.rulesYaml,
+                ignores,
+                aiConfig: { apiKey: config.aiKey, baseUrl: config.aiBaseUrl, model: config.aiModel },
+              }),
+            });
+            const j = await resp.json();
+            if (resp.ok && j.ok) data = j;
+          } catch (e) {}
+
+          if (!data) {
+            data = runBuiltinFallback(mode, snap);
+            await callLLMDirectIfConfigured(mode, data);
+          }
+
+          lastReportData = data;
+          if (mode === 'cost') renderCostResult(data);
+          else renderStageResult(data);
+        } catch (err) {
+          resultArea.innerHTML = `<div style="color:var(--red);"><b>执行失败：</b>${escHtml(err && err.message ? err.message : String(err))}</div>`;
+        } finally {
+          buttons.forEach((b) => (b.disabled = false));
+        }
+      }
+
+      document.querySelectorAll('.action-btn').forEach((btn) => {
+        btn.addEventListener('click', () => void runAction(btn.getAttribute('data-action')));
+      });
+
+      el('btnToggleSettings').addEventListener('click', () => {
+        el('settingsPanel').classList.toggle('hidden');
+      });
+
+      el('btnSaveSettings').addEventListener('click', async () => {
+        config.bridgeUrl = el('cfgBridgeUrl').value.trim() || 'http://127.0.0.1:18421';
+        config.aiBaseUrl = el('cfgAiBaseUrl').value.trim() || 'https://api.deepseek.com/v1';
+        config.aiKey = el('cfgAiKey').value.trim();
+        config.aiModel = el('cfgAiModel').value.trim() || 'deepseek-chat';
+        config.rulesYaml = el('cfgRulesYaml').value;
+        if (typeof eda !== 'undefined' && eda.sys_Storage) {
+          await eda.sys_Storage.setExtensionUserConfig(STORAGE_CFG, config).catch(() => {});
+          eda.sys_Message.showToastMessage('配置已保存', 'success', 2);
+        }
+        el('settingsPanel').classList.add('hidden');
+        void checkBridgeHealth();
+      });
+
+      el('btnClearIgnores').addEventListener('click', async () => {
+        ignores = {};
+        if (typeof eda !== 'undefined' && eda.sys_Storage) {
+          await eda.sys_Storage.setExtensionUserConfig(STORAGE_IGNORES, ignores).catch(() => {});
+          eda.sys_Message.showToastMessage('已清空忽略记录', 'info', 2);
+        }
+        if (lastMode) void runAction(lastMode);
+      });
+
+      el('btnCopyPrompt').addEventListener('click', async () => {
+        if (!lastReportData) {
+          if (typeof eda !== 'undefined') eda.sys_Message.showToastMessage('请先运行一次检查再复制上下文', 'info', 2);
+          return;
+        }
+        const prompt = '请基于以下全视之眼 (PinEye) 从嘉立创 EDA 导出的复核结果，帮我分析风险并给出具体修改建议：\n\n' +
+          (lastReportData.markdown || JSON.stringify(lastReportData, null, 2));
+        try {
+          await navigator.clipboard.writeText(prompt);
+          if (typeof eda !== 'undefined') eda.sys_Message.showToastMessage('已复制 AI 复核提示词，可粘贴到任意 AI 工具', 'success', 3);
+        } catch (e) {
+          resultArea.insertAdjacentHTML('beforeend', `<pre>${escHtml(prompt)}</pre>`);
+        }
+      });
+
+      (async function init() {
+        await loadState();
+        await checkBridgeHealth();
+        if (typeof eda !== 'undefined' && eda.sys_Storage) {
+          const pending = await eda.sys_Storage.getExtensionUserConfig(PENDING_ACTION_KEY).catch(() => '');
+          if (pending) {
+            await eda.sys_Storage.deleteExtensionUserConfig(PENDING_ACTION_KEY).catch(() => {});
+            void runAction(pending);
+          }
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

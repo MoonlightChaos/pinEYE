@@ -1,0 +1,187 @@
+"""本地 HTTP Bridge 服务（供嘉立创 EDA `.eext` 四按钮扩展面板直接调用 PinEye 核心引擎）。"""
+
+from __future__ import annotations
+
+import json
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from pineye import __version__
+from pineye.ai_client import AIConfig, request_ai_advice
+from pineye.cost import analyze_bom_cost
+from pineye.ignores import add_ignore, load_ignores
+from pineye.parsers import parse_bom_csv, parse_netlist_json
+from pineye.reporter import cost_report_to_dict, stage_review_to_dict
+from pineye.rules import load_rules
+from pineye.scoring import pre_fab_signoff, review_placement, review_schematic
+
+
+def _parse_inline_inputs(body: dict[str, Any]) -> tuple[Any, dict, dict | None, Any, dict]:
+    with tempfile.TemporaryDirectory(prefix="pineye_http_") as tmp_dir:
+        tmp = Path(tmp_dir)
+        net_raw = body.get("netlist")
+        if not net_raw:
+            raise ValueError("请求体缺少 netlist 数据")
+        net_path = tmp / "netlist.json"
+        net_path.write_text(
+            net_raw if isinstance(net_raw, str) else json.dumps(net_raw, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        netlist = parse_netlist_json(net_path)
+
+        bom_entries = {}
+        bom_raw = body.get("bomCsv") or body.get("bom")
+        if bom_raw:
+            bom_path = tmp / "bom.csv"
+            if isinstance(bom_raw, str):
+                bom_path.write_text(bom_raw, encoding="utf-8")
+            bom_entries = parse_bom_csv(bom_path)
+
+        rules = None
+        rules_raw = body.get("rulesYaml") or body.get("rules")
+        if rules_raw:
+            rules_path = tmp / "rules.yaml"
+            rules_path.write_text(
+                rules_raw if isinstance(rules_raw, str) else yaml.safe_dump(rules_raw, allow_unicode=True),
+                encoding="utf-8",
+            )
+            rules = load_rules(rules_path)
+
+        pcb_layout = body.get("pcbLayout")
+        if isinstance(pcb_layout, str) and pcb_layout.strip():
+            pcb_layout = json.loads(pcb_layout)
+
+        ignores = body.get("ignores") if isinstance(body.get("ignores"), dict) else {}
+        return netlist, bom_entries, pcb_layout, rules, ignores
+
+
+def handle_api_request(path: str, body: dict[str, Any], default_ignores_path: Path | None = None) -> dict[str, Any]:
+    """纯函数分发 HTTP API 请求，便于单元测试与服务器复用。"""
+    if path == "/api/ignore-warning":
+        target_path = Path(body.get("ignoresPath") or default_ignores_path or ".pineye-ignores.json")
+        key = str(body.get("findingKey") or "").strip()
+        if not key:
+            raise ValueError("缺少 findingKey")
+        updated = add_ignore(target_path, key, reason=str(body.get("reason") or "EDA 插件面板人工确认忽略"))
+        return {"ok": True, "ignores": updated}
+
+    netlist, bom_entries, pcb_layout, rules, inline_ignores = _parse_inline_inputs(body)
+    file_ignores = load_ignores(default_ignores_path) if default_ignores_path else {}
+    ignores = {**file_ignores, **inline_ignores}
+    ai_cfg = AIConfig.from_env_or_dict(body.get("aiConfig"))
+
+    if path == "/api/review-schematic":
+        res = review_schematic(
+            netlist,
+            bom_entries,
+            rules=rules,
+            ignores=ignores,
+            sch_drc=body.get("schDrc"),
+        )
+        out = stage_review_to_dict(res)
+        if ai_cfg.enabled:
+            prompt = (
+                f"请用中文简明解读以下原理图检查结果（工程 {res.project_name}，得分 {res.summary.score}/100，状态 {res.summary.light}），"
+                f"指出最优先处理项并给出改板建议：\n{out['markdown'][:4000]}"
+            )
+            ai_text = request_ai_advice("你是资深硬件原理图评审专家，请简洁指出实质风险，不要编造未提供的数据。", prompt, ai_cfg)
+            out["aiSummary"] = ai_text
+        return out
+
+    if path == "/api/review-placement":
+        if not pcb_layout:
+            raise ValueError("布局确认需要提供 pcbLayout 数据")
+        res = review_placement(netlist, pcb_layout, rules=rules, ignores=ignores)
+        out = stage_review_to_dict(res)
+        if ai_cfg.enabled:
+            prompt = f"请结合以下布局评估与飞线优化数据给出简洁布局改进建议：\n{out['markdown'][:4000]}"
+            out["aiSummary"] = request_ai_advice("你是资深 PCB Layout 评审专家。", prompt, ai_cfg)
+        return out
+
+    if path == "/api/pre-fab-signoff":
+        res = pre_fab_signoff(
+            netlist,
+            bom_entries,
+            pcb_layout=pcb_layout,
+            rules=rules,
+            ignores=ignores,
+            sch_drc=body.get("schDrc"),
+            pcb_drc=body.get("pcbDrc"),
+        )
+        out = stage_review_to_dict(res)
+        if ai_cfg.enabled:
+            prompt = f"请根据以下投板前综合评审结果给出简洁风险总结与投板建议：\n{out['markdown'][:4000]}"
+            out["aiSummary"] = request_ai_advice("你是负责 PCB 打样/SMT 签核的总工。", prompt, ai_cfg)
+        return out
+
+    if path == "/api/optimize-cost":
+        res = analyze_bom_cost(netlist, bom_entries)
+        out = cost_report_to_dict(res)
+        if ai_cfg.enabled:
+            bom_preview = "\n".join(
+                f"- {d}: MPN={b.manufacturer_part}, LCSC={b.supplier_part}, FP={b.footprint}, Val={b.value or b.comment}"
+                for d, b in list(sorted(bom_entries.items()))[:40]
+            )
+            prompt = (
+                f"以下是 BOM 优化统计与前 40 项物料：\n{out['markdown'][:2500]}\n\n物料样本：\n{bom_preview}\n"
+                "请从封装统一、立创基础库替换、常见昂贵芯片替代方向提出工程建议（不要编造具体实时人民币单价）。"
+            )
+            out["aiAdvice"] = request_ai_advice("你是资深电子硬件供应链与降本工程师。", prompt, ai_cfg)
+        return out
+
+    raise ValueError(f"未知接口路径: {path}")
+
+
+def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: Path | None = None) -> None:
+    """启动本地 HTTP Bridge 服务（仅绑定本机回环地址）。"""
+
+    class Handler(BaseHTTPRequestHandler):
+        def _send_json(self, code: int, payload: dict[str, Any]) -> None:
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.end_headers()
+
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path == "/health":
+                self._send_json(200, {"ok": True, "service": "pineye", "version": __version__})
+                return
+            self._send_json(404, {"ok": False, "error": f"Not found: {self.path}"})
+
+        def do_POST(self) -> None:  # noqa: N802
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                body = json.loads(raw.decode("utf-8"))
+                result = handle_api_request(self.path, body, default_ignores_path=ignores_path)
+                self._send_json(200, {"ok": True, **result})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"PinEye HTTP Bridge listening on http://{host}:{port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

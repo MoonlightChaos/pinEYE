@@ -32,6 +32,8 @@ class NetComponent:
     supplier_part: str
     add_into_bom: str
     convert_to_pcb: str
+    description: str = ""
+    jlcpcb_part_class: str = ""
     pins_by_number: dict[str, NetPin] = field(default_factory=dict)
     pins_by_name: dict[str, list[NetPin]] = field(default_factory=dict)
 
