@@ -204,11 +204,11 @@ PYTHONPATH=src python3 -m pineye optimize-pins \
 ```
 - **预期结果**：退出码 `0`，输出 `U1` Port E 引脚组（`PE2~PE6`）优化对比表，飞线交叉估计由 `46` 降至 `40`（`-6`），欧氏总长由 `7475.02 mil` 降至 `7469.10 mil`。样本见 [pin_optimization_report.md](./examples/cube/pin_optimization_report.md)。
 
-#### 补充：运行全量单元测试套件（24 个用例）
+#### 补充：运行全量单元测试套件（30 个用例）
 ```bash
 PYTHONPATH=src:. python3 -m unittest discover -s tests -v
 ```
-- **预期结果**：24 个测试方法全部通过（`Ran 24 tests ... OK`）。
+- **预期结果**：30 个测试方法全部通过（`Ran 30 tests ... OK`）。
 
 ### 3. 仓库目录结构
 
@@ -217,9 +217,17 @@ PYTHONPATH=src:. python3 -m unittest discover -s tests -v
 ├── README.md
 ├── ACCEPTANCE.md                 # CUBE 真实验证与验收说明
 ├── SKILL.md                      # AI Agent 调用指南（适配生态集成）
+├── 修改说明.md                    # v0.1.0 -> v0.3.0 版本演进与修订记录
 ├── pyproject.toml
 ├── rules/
 │   └── cube.pineye.yaml          # CUBE 工程基准规则示例
+├── extension/                    # 嘉立创 EDA 专业版四按钮扩展插件
+│   ├── extension.json
+│   ├── js/index.js
+│   ├── iframe/panel.html         # 4 按钮交互面板（红黄绿灯/忽略/API Key）
+│   ├── images/logo.png
+│   ├── build_eext.py             # .eext 扩展打包脚本
+│   └── dist/pineye-assistant_v0.3.0.eext
 ├── examples/cube/
 │   ├── baseline/                 # CUBE 真实导出快照（netlist.json / bom.csv / pcb_layout.json）
 │   ├── acceptance_reports/       # 验收生成的基线通过与两个故障失败报告样本
@@ -227,13 +235,20 @@ PYTHONPATH=src:. python3 -m unittest discover -s tests -v
 ├── scripts/
 │   └── run_acceptance.py         # 一键验收脚本（支持 --live-eda 实机导出）
 ├── src/pineye/
-│   ├── cli.py
-│   ├── exporter.py               # 副本隔离 + lceda-pro 无头调用 + SHA-256 校验
+│   ├── cli.py                    # CLI 主入口
+│   ├── exporter.py               # 直连活动窗口 & 副本隔离导出 + SHA-256 校验
 │   ├── parsers.py                # JLCEDA JSON 网表 + UTF-16LE/UTF-8 BOM 解析
-│   ├── rules.py                  # YAML 规则解析与校验
-│   ├── checker.py                # 确定性断言引擎
+│   ├── rules.py                  # 严格 YAML 规则解析与校验
+│   ├── checker.py                # V1 确定性规则断言引擎
+│   ├── heuristics.py             # 通用原理图与布局启发式复核
+│   ├── scoring.py                # 四阶段评分模型与红黄绿灯判定
+│   ├── ignores.py                # 黄灯人工确认忽略持久化
+│   ├── cost.py                   # BOM 成本与基础库/同值归一分析
 │   ├── optimizer.py              # V2 布局后 PinMux 约束几何优化
-│   ├── reporter.py               # 确定性 Markdown 报告生成
+│   ├── reporter.py               # 确定性 Markdown & JSON 报告生成
+│   ├── ai_client.py              # 可选 OpenAI/DeepSeek 兼容增强客户端
+│   ├── mcp_server.py             # 本地 STDIO MCP Server (5 tools)
+│   ├── http_bridge.py            # 本地 HTTP Bridge (供 .eext 面板调用)
 │   └── assets/lceda_export.js    # 嘉立创 EDA 官方 API 导出脚本
-└── tests/                        # 单元测试（unittest）
+└── tests/                        # 30 个单元测试用例（unittest）
 ```
