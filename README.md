@@ -22,10 +22,11 @@
 ## 二、 核心特性
 
 - **严格只读与原工程零污染**：操作 `.epro2` 或 `.eprj3` 工程时，强制复制至临时沙盒副本并校验运行前后原工程 SHA-256 指纹，绝不改动原原理图、PCB 或 BOM。
-- **两段式解耦架构（`export` + `check`）+ 一键入口（`run`）**：
-  - `export`：驱动嘉立创 EDA 专业版无头 CLI（`lceda-pro`）从工程副本导出标准化网表、BOM 与可选 PCB 布局坐标；
-  - `check`：纯离线读取导出文件与规则 YAML 执行校验，毫秒级完成，无需桌面客户端即可接入 CI；
-  - `run`：在本地一键串联“副本导出 → 规则校验 → 自动清理临时副本”。
+- **支持直连当前打开的 EDA 窗口（`--live` / `--session`）与副本隔离导出（`--project`）**：
+  - `sessions`：列出当前打开的嘉立创 EDA 桌面窗口会话；
+  - `run --live` / `optimize-pins --live`：无需手动另存工程，直接从你正在编辑的 EDA 窗口内存画布只读拉取网表、BOM 与 PCB 焊盘坐标并给出复核/优化报告（绝不关闭窗口或修改图元）；
+  - `export --project` / `run --project`：在无界面或自动化场景下，复制 `.epro2` 工程到临时沙盒无头导出并校验原工程 SHA-256 零改动；
+  - `check`：纯离线读取导出文件与规则 YAML 执行校验，毫秒级完成，无需桌面客户端即可接入 CI。
 - **确定性与 CI 友好退出码**：
   - 同一份工程数据 + 同一份规则重复运行，Markdown 报告字节级一致；
   - 采用 **Fail-Closed** 策略（规则引用的位号、引脚缺失即判失败，不静默跳过）；
@@ -62,9 +63,24 @@ PYTHONPATH=src python3 -m pineye check \
   --report /tmp/cube_report.md
 ```
 
-### 2. 一键接入嘉立创 EDA 专业版工程副本运行
+### 2. 直连正在打开的嘉立创 EDA 窗口运行（最省事，无需导出文件）
 
-本次实机验收使用 `.epro2` 归档。工具也可接收 `.eprj3` 清单或工程目录，但在本机客户端 4.1.126 上，CUBE 目录副本打开后的页列表为空，导出返回 2。该环境请使用同版归档。
+在嘉立创 EDA 专业版客户端中打开你的工程后，直接在终端运行：
+
+```bash
+# 查看当前活动 EDA 窗口会话（多窗口时用于指定 --session）
+PYTHONPATH=src python3 -m pineye sessions
+
+# 直连当前 EDA 窗口复核原理图与 BOM
+PYTHONPATH=src python3 -m pineye run --live --rules rules/cube.pineye.yaml --report /tmp/report.md
+
+# 直连当前 EDA 窗口分析布局后可优化的普通 GPIO 引脚
+PYTHONPATH=src python3 -m pineye optimize-pins --live --rules rules/cube.pineye.yaml --report /tmp/pin_opt.md
+```
+
+### 3. 通过 `.epro2` 归档副本离线/无头运行
+
+本次实机验收使用 `.epro2` 归档。工具也可接收 `.eprj3` 清单或工程目录，但在本机客户端 4.1.126 上，CUBE 目录副本打开后的页列表为空，导出返回 2。该环境请使用同版归档或上面的 `--live` 直连模式。
 
 ```bash
 PYTHONPATH=src python3 -m pineye run \
@@ -73,7 +89,7 @@ PYTHONPATH=src python3 -m pineye run \
   --report /tmp/report.md
 ```
 
-### 3. 布局后探索可优化引脚（V2 只读建议）
+### 4. 分步导出与离线布局优化（V2 只读建议）
 
 ```bash
 # 先导出含 PCB 焊盘坐标的快照

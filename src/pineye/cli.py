@@ -1,4 +1,4 @@
-"""PinEye 命令行入口：export / check / run / validate-rules / optimize-pins。"""
+"""PinEye 命令行入口：sessions / export / check / run / validate-rules / optimize-pins。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,15 @@ from pathlib import Path
 
 from pineye import __version__
 from pineye.checker import run_checks
-from pineye.exporter import ExportError, export_project, project_source, protect_output
+from pineye.exporter import (
+    ExportArtifacts,
+    ExportError,
+    export_live_session,
+    export_project,
+    list_live_sessions,
+    project_source,
+    protect_output,
+)
 from pineye.optimizer import explore_pin_optimizations
 from pineye.parsers import parse_bom_csv, parse_netlist_json
 from pineye.reporter import render_markdown_report, render_optimization_markdown
@@ -30,9 +38,16 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"pineye {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    # sessions
+    p_sess = sub.add_parser("sessions", help="查看当前已打开的嘉立创 EDA 桌面窗口会话")
+    p_sess.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
+    p_sess.add_argument("--json", action="store_true", help="以 JSON 格式输出会话列表")
+
     # export
-    p_export = sub.add_parser("export", help="从 .epro2 或 .eprj3 工程副本只读导出网表与 BOM")
-    p_export.add_argument("--project", required=True, help="工程路径（.epro2 文件或 .eprj3 目录）")
+    p_export = sub.add_parser("export", help="从工程副本或已打开 EDA 窗口只读导出网表与 BOM")
+    p_export.add_argument("--project", help="工程路径（.epro2 文件或 .eprj3 目录）")
+    p_export.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口")
+    p_export.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
     p_export.add_argument("--out-dir", required=True, help="导出产物输出目录")
     p_export.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
     p_export.add_argument("--include-pcb", action="store_true", help="同时导出 PCB 元件与焊盘布局快照")
@@ -45,8 +60,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--report", help="可选：Markdown 报告输出路径（不指定则打印到 stdout）")
 
     # run
-    p_run = sub.add_parser("run", help="一键在临时副本导出并执行规则校验（不修改原工程）")
-    p_run.add_argument("--project", required=True, help="工程路径（.epro2 文件或 .eprj3 目录）")
+    p_run = sub.add_parser("run", help="一键在临时副本或已打开 EDA 窗口导出并执行规则校验")
+    p_run.add_argument("--project", help="工程路径（.epro2 文件或 .eprj3 目录）")
+    p_run.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口")
+    p_run.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
     p_run.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
     p_run.add_argument("--report", help="可选：Markdown 报告输出路径")
     p_run.add_argument("--export-dir", help="可选：保留导出中间文件的目录")
@@ -58,10 +75,14 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # optimize-pins (V2)
     p_opt = sub.add_parser("optimize-pins", help="布局完成后探索受 PinMux 约束的只读引脚优化建议（V2）")
-    p_opt.add_argument("--netlist", required=True, help="JLCEDA 格式网表 JSON 路径")
-    p_opt.add_argument("--pcb", required=True, help="PCB 布局导出 JSON 路径")
+    p_opt.add_argument("--netlist", help="JLCEDA 格式网表 JSON 路径（离线模式）")
+    p_opt.add_argument("--pcb", help="PCB 布局导出 JSON 路径（离线模式）")
+    p_opt.add_argument("--project", help="工程路径（从副本导出后直接优化）")
+    p_opt.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口直接分析布局")
+    p_opt.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
     p_opt.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
     p_opt.add_argument("--report", help="可选：优化建议 Markdown 报告输出路径")
+    p_opt.add_argument("--lceda-bin", default="lceda-pro", help="嘉立创 EDA CLI 路径或命令名")
 
     return parser
 
@@ -83,7 +104,12 @@ def _write_or_print_report(markdown: str, report_path: str | None) -> None:
             sys.stdout.write("\n")
 
 
-def _cmd_check(netlist_path: str | Path, bom_path: str | Path, rules_path: str | Path, report_path: str | None) -> int:
+def _cmd_check(
+    netlist_path: str | Path,
+    bom_path: str | Path,
+    rules_path: str | Path,
+    report_path: str | None,
+) -> int:
     rules = load_rules(rules_path)
     if not (rules.connections or rules.isolated_nets or rules.bom_rules):
         raise RuleSchemaError("check 至少需要一条连接、隔离或 BOM 规则")
@@ -95,6 +121,37 @@ def _cmd_check(netlist_path: str | Path, bom_path: str | Path, rules_path: str |
     return EXIT_PASS if report.failed == 0 else EXIT_CHECK_FAILED
 
 
+def _acquire_eda_artifacts(
+    *,
+    project: str | None,
+    live: bool,
+    session: str | None,
+    out_dir: str | Path,
+    lceda_bin: str,
+    include_pcb: bool,
+) -> ExportArtifacts:
+    use_live = live or bool(session)
+    if project and use_live:
+        raise ExportError("--project 与 --live/--session 不能同时使用")
+    if not project and not use_live:
+        raise ExportError("请指定 --project <工程路径>，或使用 --live / --session <会话ID> 直连已打开的 EDA 窗口")
+
+    if use_live:
+        return export_live_session(
+            out_dir=out_dir,
+            session_id=session,
+            lceda_bin=lceda_bin,
+            include_pcb=include_pcb,
+        )
+    assert project is not None
+    return export_project(
+        project_path=project,
+        out_dir=out_dir,
+        lceda_bin=lceda_bin,
+        include_pcb=include_pcb,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI 主入口，返回标准化退出码（0=通过，1=校验失败，2=运行错误）。"""
     parser = _build_parser()
@@ -102,9 +159,12 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if getattr(args, "report", None):
-            inputs = [Path(value) for key, value in vars(args).items()
-                      if key in {"project", "rules", "netlist", "bom", "pcb"}]
-            if args.command == "run":
+            inputs = [
+                Path(value)
+                for key, value in vars(args).items()
+                if key in {"project", "rules", "netlist", "bom", "pcb"} and value is not None
+            ]
+            if args.command == "run" and getattr(args, "project", None):
                 inputs.append(project_source(Path(args.project)))
             if getattr(args, "export_dir", None):
                 export_dir = Path(args.export_dir)
@@ -112,6 +172,33 @@ def main(argv: list[str] | None = None) -> int:
                 if Path(args.report).resolve() == export_dir.resolve():
                     raise ExportError("报告路径与导出目录相同")
             protect_output(Path(args.report), inputs)
+
+        if args.command == "sessions":
+            sessions = list_live_sessions(args.lceda_bin)
+            if args.json:
+                print(
+                    json.dumps(
+                        [
+                            {
+                                "sessionId": s.session_id,
+                                "origin": s.origin,
+                                "headless": s.headless,
+                                "title": s.title,
+                                "path": s.path,
+                            }
+                            for s in sessions
+                        ],
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
+            elif not sessions:
+                print("当前没有活动中的嘉立创 EDA 会话。")
+            else:
+                for s in sessions:
+                    print(f"{s.session_id}\torigin={s.origin}\theadless={s.headless}\ttitle={s.title or '-'}\tpath={s.path or '-'}")
+            return EXIT_PASS
+
         if args.command == "validate-rules":
             rules = load_rules(args.rules)
             print(
@@ -124,8 +211,10 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_PASS
 
         if args.command == "export":
-            artifacts = export_project(
-                project_path=args.project,
+            artifacts = _acquire_eda_artifacts(
+                project=args.project,
+                live=args.live,
+                session=args.session,
                 out_dir=args.out_dir,
                 lceda_bin=args.lceda_bin,
                 include_pcb=args.include_pcb,
@@ -134,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
                 json.dumps(
                     {
                         "ok": True,
+                        "mode": "live" if (args.live or args.session) else "project-copy",
+                        "sessionId": artifacts.session_id,
                         "projectName": artifacts.project_name,
                         "netlist": str(artifacts.netlist_path),
                         "bom": str(artifacts.bom_path),
@@ -151,25 +242,51 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "run":
             if args.export_dir:
-                artifacts = export_project(
-                    project_path=args.project,
+                artifacts = _acquire_eda_artifacts(
+                    project=args.project,
+                    live=args.live,
+                    session=args.session,
                     out_dir=args.export_dir,
                     lceda_bin=args.lceda_bin,
+                    include_pcb=False,
                 )
                 return _cmd_check(artifacts.netlist_path, artifacts.bom_path, args.rules, args.report)
 
             with tempfile.TemporaryDirectory(prefix="pineye_export_") as tmp_out:
-                artifacts = export_project(
-                    project_path=args.project,
+                artifacts = _acquire_eda_artifacts(
+                    project=args.project,
+                    live=args.live,
+                    session=args.session,
                     out_dir=tmp_out,
                     lceda_bin=args.lceda_bin,
+                    include_pcb=False,
                 )
                 return _cmd_check(artifacts.netlist_path, artifacts.bom_path, args.rules, args.report)
 
         if args.command == "optimize-pins":
             rules = load_rules(args.rules)
-            netlist = parse_netlist_json(args.netlist)
-            pcb_data = json.loads(Path(args.pcb).read_text(encoding="utf-8"))
+            use_eda = bool(args.project or args.live or args.session)
+            if use_eda:
+                if args.netlist or args.pcb:
+                    raise ExportError("离线参数 (--netlist/--pcb) 不能与 --project/--live/--session 混用")
+                with tempfile.TemporaryDirectory(prefix="pineye_opt_") as tmp_out:
+                    artifacts = _acquire_eda_artifacts(
+                        project=args.project,
+                        live=args.live,
+                        session=args.session,
+                        out_dir=tmp_out,
+                        lceda_bin=args.lceda_bin,
+                        include_pcb=True,
+                    )
+                    assert artifacts.pcb_layout_path is not None
+                    netlist = parse_netlist_json(artifacts.netlist_path)
+                    pcb_data = json.loads(artifacts.pcb_layout_path.read_text(encoding="utf-8"))
+            else:
+                if not args.netlist or not args.pcb:
+                    raise ExportError("离线模式需要同时提供 --netlist 与 --pcb，或使用 --live / --project 直连 EDA")
+                netlist = parse_netlist_json(args.netlist)
+                pcb_data = json.loads(Path(args.pcb).read_text(encoding="utf-8"))
+
             opt_report = explore_pin_optimizations(rules, netlist, pcb_data)
             markdown = render_optimization_markdown(opt_report)
             _write_or_print_report(markdown, args.report)

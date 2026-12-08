@@ -1,7 +1,8 @@
-"""通过嘉立创 EDA 专业版 CLI 在只读副本上安全导出网表、BOM 与（可选）PCB 布局数据。"""
+"""通过嘉立创 EDA 专业版 CLI 导出网表、BOM 与（可选）PCB 布局数据（支持副本隔离导出与直连活动 EDA 窗口）。"""
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import importlib.resources
 import json
@@ -26,15 +27,27 @@ class ExportArtifacts:
     bom_path: Path
     pcb_layout_path: Path | None
     project_name: str
-    source_sha256_before: str
-    source_sha256_after: str
+    source_sha256_before: str | None
+    source_sha256_after: str | None
+    session_id: str | None = None
+
+
+@dataclass(frozen=True)
+class LiveSessionInfo:
+    """正在运行的嘉立创 EDA 会话摘要。"""
+
+    session_id: str
+    origin: str
+    headless: bool
+    title: str
+    path: str
 
 
 def protect_output(output: Path, inputs: list[Path]) -> None:
     dest = output.resolve()
     for source in inputs:
         src = source.resolve()
-        if dest == src or src.is_dir() and src in dest.parents or (
+        if dest == src or (src.is_dir() and src in dest.parents) or (
             src.exists() and dest.exists() and dest.samefile(src)
         ):
             raise ExportError(f"输出路径与输入冲突: {output} / {source}")
@@ -134,6 +147,166 @@ def _find_manifest(directory: Path) -> Path:
     return matches[0]
 
 
+def _check_clean_output_dir(target_out: Path) -> None:
+    for name in ("netlist.json", "bom.csv", "pcb_layout.json"):
+        path = target_out / name
+        if path.exists() or path.is_symlink():
+            raise ExportError(f"输出目录已有快照文件，请使用新目录: {path}")
+
+
+def _publish_staged_artifacts(stage: Path, target_out: Path, names: list[str]) -> None:
+    published: list[Path] = []
+    try:
+        for name in names:
+            dest = target_out / name
+            with dest.open("xb") as out:
+                published.append(dest)
+                with (stage / name).open("rb") as source:
+                    shutil.copyfileobj(source, out)
+    except BaseException:
+        for dest in published:
+            dest.unlink(missing_ok=True)
+        raise
+
+
+def list_live_sessions(lceda_bin: str = "lceda-pro") -> list[LiveSessionInfo]:
+    """列出当前正在运行的嘉立创 EDA 桌面会话（status == 'alive'）。"""
+    resolved_bin = _resolve_lceda_bin(lceda_bin)
+    res = _run_lceda(resolved_bin, ["session", "list"], timeout=30)
+    sessions: list[LiveSessionInfo] = []
+    for item in res.get("value") or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("status") != "alive":
+            continue
+        sid = str(item.get("sessionId") or "").strip()
+        if not sid:
+            continue
+        sessions.append(
+            LiveSessionInfo(
+                session_id=sid,
+                origin=str(item.get("origin") or ""),
+                headless=bool(item.get("headless", False)),
+                title=str(item.get("title") or ""),
+                path=str(item.get("path") or ""),
+            )
+        )
+    return sessions
+
+
+def _select_live_session(lceda_bin: str, session_id: str | None) -> str:
+    alive = list_live_sessions(lceda_bin)
+    if session_id:
+        for item in alive:
+            if item.session_id == session_id:
+                return item.session_id
+        raise ExportError(
+            f"未找到活动的 EDA 会话 '{session_id}'，请先运行 `pineye sessions` 确认当前窗口会话 ID。"
+        )
+
+    user_sessions = [s for s in alive if s.origin == "user"]
+    candidates = user_sessions or alive
+    if not candidates:
+        raise ExportError(
+            "未检测到已打开的嘉立创 EDA 窗口。请先在嘉立创 EDA 客户端中打开目标工程，或改用 --project 指定 .epro2 文件。"
+        )
+    if len(candidates) > 1:
+        desc = "\n".join(
+            f"  - {s.session_id} (origin={s.origin}, title={s.title or '-'}, path={s.path or '-'})"
+            for s in candidates
+        )
+        raise ExportError(f"检测到多个活动 EDA 窗口，请通过 --session <sessionId> 指定目标窗口:\n{desc}")
+    return candidates[0].session_id
+
+
+def export_live_session(
+    out_dir: str | Path,
+    session_id: str | None = None,
+    lceda_bin: str = "lceda-pro",
+    include_pcb: bool = False,
+) -> ExportArtifacts:
+    """直连当前已打开的嘉立创 EDA 窗口只读导出网表、BOM 与可选 PCB 布局数据。"""
+    target_out = Path(out_dir).resolve()
+    _check_clean_output_dir(target_out)
+    resolved_bin = _resolve_lceda_bin(lceda_bin)
+    target_sid = _select_live_session(resolved_bin, session_id)
+    target_out.mkdir(parents=True, exist_ok=True)
+
+    names = ["netlist.json", "bom.csv"]
+    if include_pcb:
+        names.append("pcb_layout.json")
+
+    with tempfile.TemporaryDirectory(prefix="pineye_script_") as tmp_root, tempfile.TemporaryDirectory(
+        prefix=".pineye-", dir=target_out
+    ) as staging:
+        stage = Path(staging)
+        script_path = _get_export_script_path(Path(tmp_root))
+        invoke_args = {
+            "inlineReturn": True,
+            "includePcb": include_pcb,
+        }
+        invoke_res = _run_lceda(
+            resolved_bin,
+            [
+                "invoke",
+                "--session",
+                target_sid,
+                "--ext-uuid",
+                "eda",
+                "--code-file",
+                script_path.as_posix(),
+                "--args",
+                json.dumps(invoke_args, ensure_ascii=False),
+                "--timeout",
+                "90000",
+            ],
+            timeout=120,
+        )
+        val = invoke_res.get("value") or {}
+        inline = val.get("inlineData") if isinstance(val, dict) else None
+        if not isinstance(inline, dict):
+            raise ExportError("直连 EDA 会话未返回有效导出数据")
+
+        net_text = inline.get("netlistText")
+        bom_b64 = inline.get("bomBase64")
+        if not isinstance(net_text, str) or not net_text.strip():
+            raise ExportError("直连 EDA 会话导出的网表为空")
+        if not isinstance(bom_b64, str) or not bom_b64:
+            raise ExportError("直连 EDA 会话导出的 BOM 为空")
+
+        try:
+            bom_bytes = base64.b64decode(bom_b64, validate=True)
+        except Exception as exc:
+            raise ExportError(f"BOM Base64 解码失败: {exc}") from exc
+        if not bom_bytes:
+            raise ExportError("直连 EDA 会话导出的 BOM 字节为空")
+
+        (stage / "netlist.json").write_text(net_text, encoding="utf-8")
+        (stage / "bom.csv").write_bytes(bom_bytes)
+
+        if include_pcb:
+            if val.get("pcbExported") is not True:
+                raise ExportError("EDA 未确认 PCB 布局导出成功")
+            pcb_snapshot = inline.get("pcbSnapshot")
+            validate_pcb_layout(pcb_snapshot)
+            (stage / "pcb_layout.json").write_text(
+                json.dumps(pcb_snapshot, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+
+        _publish_staged_artifacts(stage, target_out, names)
+
+    return ExportArtifacts(
+        netlist_path=target_out / "netlist.json",
+        bom_path=target_out / "bom.csv",
+        pcb_layout_path=target_out / "pcb_layout.json" if include_pcb else None,
+        project_name=str(val.get("projectName") or f"session:{target_sid}"),
+        source_sha256_before=None,
+        source_sha256_after=None,
+        session_id=target_sid,
+    )
+
+
 def export_project(
     project_path: str | Path,
     out_dir: str | Path,
@@ -151,10 +324,8 @@ def export_project(
     names = ["netlist.json", "bom.csv"]
     if include_pcb:
         names.append("pcb_layout.json")
-    for name in ("netlist.json", "bom.csv", "pcb_layout.json"):
-        path = target_out / name
-        if path.exists() or path.is_symlink():
-            raise ExportError(f"输出目录已有快照文件，请使用新目录: {path}")
+    _check_clean_output_dir(target_out)
+
     manifest = None
     if src_path.is_dir():
         manifest = entry if entry.is_file() else _find_manifest(src_path)
@@ -225,6 +396,7 @@ def export_project(
                     )
                 except ExportError:
                     pass
+
         fingerprint_after = compute_path_fingerprint(src_path)
         if fingerprint_before != fingerprint_after:
             raise ExportError("检测到原工程文件指纹发生变化")
@@ -237,19 +409,7 @@ def export_project(
                 raise ExportError("EDA 未确认 PCB 布局导出成功")
             validate_pcb_layout(json.loads((stage / "pcb_layout.json").read_text(encoding="utf-8")))
 
-        # 用独占创建避免同时导出时互相覆盖，仅回滚本次发布的文件。
-        published = []
-        try:
-            for name in names:
-                dest = target_out / name
-                with dest.open("xb") as out:
-                    published.append(dest)
-                    with (stage / name).open("rb") as source:
-                        shutil.copyfileobj(source, out)
-        except BaseException:
-            for dest in published:
-                dest.unlink()
-            raise
+        _publish_staged_artifacts(stage, target_out, names)
 
     return ExportArtifacts(
         netlist_path=target_out / "netlist.json",
@@ -258,4 +418,5 @@ def export_project(
         project_name=str(val.get("projectName") or src_path.stem),
         source_sha256_before=fingerprint_before,
         source_sha256_after=fingerprint_after,
+        session_id=session_id,
     )

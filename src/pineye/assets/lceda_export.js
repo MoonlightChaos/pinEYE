@@ -1,12 +1,23 @@
-// 运行在嘉立创 EDA 专业版无头会话中的只读导出脚本（通过 `lceda-pro invoke --ext-uuid eda` 调用）
+// 运行在嘉立创 EDA 专业版会话中的只读导出脚本（通过 `lceda-pro invoke --ext-uuid eda` 调用）
 const args = __CLI__.args || {};
-const outDir = args.outDir;
+const outDir = args.outDir || '';
 const epro2Path = args.epro2Path || '';
 const projDir = args.projDir || '';
 const includePcb = Boolean(args.includePcb);
+const inlineReturn = Boolean(args.inlineReturn);
 
-if (!outDir) {
+if (!inlineReturn && !outDir) {
   throw new Error('Missing args.outDir');
+}
+
+function uint8ToBase64(bytes) {
+  let binary = '';
+  const chunkSize = 8192;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode.apply(null, slice);
+  }
+  return btoa(binary);
 }
 
 let importedInfo = null;
@@ -39,83 +50,133 @@ const projectInfo = await eda.dmt_Project.getCurrentProjectInfo();
 
 const pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
 if (!pages || pages.length === 0) {
-  throw new Error('EDA 会话未返回原理图页。请确认工程内有原理图；目录工程可改用同一版 .epro2 归档导出。');
+  throw new Error('EDA 会话未返回原理图页。请确认当前窗口已打开包含原理图的工程；目录工程可改用同版 .epro2 归档导出。');
 }
 
-const schTabId = await eda.dmt_EditorControl.openDocument(pages[0].uuid);
-if (!schTabId) {
-  throw new Error('Failed to open schematic page: ' + pages[0].uuid);
-}
-const schReady = await eda.dmt_EditorControl.waitForDocumentReady(schTabId, 60000);
-if (!schReady) {
-  throw new Error('Schematic page timed out waiting for ready');
-}
-
-const netJlc = await eda.sch_ManufactureData.getNetlistFile('pineye_netlist', 'JLCEDA');
-if (!netJlc) {
-  throw new Error('Failed to export JLCEDA netlist');
-}
-const netSaved = await eda.sys_FileSystem.saveFileToFileSystem(outDir + '/', netJlc, 'netlist.json');
-if (!netSaved) {
-  throw new Error('Failed to save netlist.json to ' + outDir);
-}
-
-const bomCsv = await eda.sch_ManufactureData.getBomFile('pineye_bom', 'csv');
-if (!bomCsv) {
-  throw new Error('Failed to export BOM csv');
-}
-const bomSaved = await eda.sys_FileSystem.saveFileToFileSystem(outDir + '/', bomCsv, 'bom.csv');
-if (!bomSaved) {
-  throw new Error('Failed to save bom.csv to ' + outDir);
-}
-
-let pcbExported = false;
-if (includePcb && eda.dmt_Pcb && eda.dmt_Pcb.getAllPcbsInfo) {
-  const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
-  if (pcbs && pcbs.length > 0) {
-    const pcbTabId = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
-    if (pcbTabId && (await eda.dmt_EditorControl.waitForDocumentReady(pcbTabId, 60000))) {
-      const rawComponents = await eda.pcb_PrimitiveComponent.getAll();
-      const components = [];
-      for (const comp of Array.isArray(rawComponents) ? rawComponents : []) {
-        const compId = comp.getState_PrimitiveId ? comp.getState_PrimitiveId() : comp.primitiveId;
-        const des = comp.getState_Designator ? comp.getState_Designator() : (comp.designator || '');
-        const rawPins = compId
-          ? await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(compId)
-          : [];
-        const pads = (Array.isArray(rawPins) ? rawPins : []).map((p) => ({
-          primitiveId: p.getState_PrimitiveId ? p.getState_PrimitiveId() : p.primitiveId,
-          padNumber: p.getState_PadNumber ? p.getState_PadNumber() : (p.padNumber || ''),
-          net: p.getState_Net ? p.getState_Net() : (p.net || ''),
-          x: p.getState_X ? p.getState_X() : p.x,
-          y: p.getState_Y ? p.getState_Y() : p.y,
-          layer: p.getState_Layer ? p.getState_Layer() : p.layer,
-        }));
-        components.push({
-          primitiveId: compId,
-          designator: des,
-          x: comp.getState_X ? comp.getState_X() : comp.x,
-          y: comp.getState_Y ? comp.getState_Y() : comp.y,
-          layer: comp.getState_Layer ? comp.getState_Layer() : comp.layer,
-          rotation: comp.getState_Rotation ? comp.getState_Rotation() : comp.rotation,
-          pads,
-        });
-      }
-      const pcbSnapshot = {
-        pcbName: pcbs[0].name,
-        pcbUuid: pcbs[0].uuid,
-        componentCount: components.length,
-        padCount: components.reduce((acc, c) => acc + c.pads.length, 0),
-        components,
-      };
-      const blob = new Blob([JSON.stringify(pcbSnapshot, null, 2)], { type: 'application/json' });
-      pcbExported = await eda.sys_FileSystem.saveFileToFileSystem(outDir + '/', blob, 'pcb_layout.json');
+// 记录当前活跃标签页（若后续为了取数切换了标签页，结束时尽量恢复用户的视图）
+let prevActiveTabId = null;
+if (eda.dmt_EditorControl.getSplitScreenTree) {
+  const tree = await eda.dmt_EditorControl.getSplitScreenTree().catch(() => null);
+  (function findActive(node) {
+    if (!node || prevActiveTabId) return;
+    if (node.activeTabId) {
+      prevActiveTabId = node.activeTabId;
+      return;
     }
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) findActive(child);
+    }
+  })(tree);
+}
+
+let netJlc = null;
+let bomCsv = null;
+let pcbSnapshot = null;
+let pcbExported = false;
+
+try {
+  const schTabId = await eda.dmt_EditorControl.openDocument(pages[0].uuid);
+  if (!schTabId) {
+    throw new Error('Failed to open schematic page: ' + pages[0].uuid);
+  }
+  const schReady = await eda.dmt_EditorControl.waitForDocumentReady(schTabId, 60000);
+  if (!schReady) {
+    throw new Error('Schematic page timed out waiting for ready');
+  }
+
+  netJlc = await eda.sch_ManufactureData.getNetlistFile('pineye_netlist', 'JLCEDA');
+  if (!netJlc) {
+    throw new Error('Failed to export JLCEDA netlist');
+  }
+
+  bomCsv = await eda.sch_ManufactureData.getBomFile('pineye_bom', 'csv');
+  if (!bomCsv) {
+    throw new Error('Failed to export BOM csv');
+  }
+
+  if (includePcb && eda.dmt_Pcb && eda.dmt_Pcb.getAllPcbsInfo) {
+    const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+    if (pcbs && pcbs.length > 0) {
+      const pcbTabId = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
+      if (pcbTabId && (await eda.dmt_EditorControl.waitForDocumentReady(pcbTabId, 60000))) {
+        const rawComponents = await eda.pcb_PrimitiveComponent.getAll();
+        const components = [];
+        for (const comp of Array.isArray(rawComponents) ? rawComponents : []) {
+          const compId = comp.getState_PrimitiveId ? comp.getState_PrimitiveId() : comp.primitiveId;
+          const des = comp.getState_Designator ? comp.getState_Designator() : (comp.designator || '');
+          const rawPins = compId
+            ? await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(compId)
+            : [];
+          const pads = (Array.isArray(rawPins) ? rawPins : []).map((p) => ({
+            primitiveId: p.getState_PrimitiveId ? p.getState_PrimitiveId() : p.primitiveId,
+            padNumber: p.getState_PadNumber ? p.getState_PadNumber() : (p.padNumber || ''),
+            net: p.getState_Net ? p.getState_Net() : (p.net || ''),
+            x: p.getState_X ? p.getState_X() : p.x,
+            y: p.getState_Y ? p.getState_Y() : p.y,
+            layer: p.getState_Layer ? p.getState_Layer() : p.layer,
+          }));
+          components.push({
+            primitiveId: compId,
+            designator: des,
+            x: comp.getState_X ? comp.getState_X() : comp.x,
+            y: comp.getState_Y ? comp.getState_Y() : comp.y,
+            layer: comp.getState_Layer ? comp.getState_Layer() : comp.layer,
+            rotation: comp.getState_Rotation ? comp.getState_Rotation() : comp.rotation,
+            pads,
+          });
+        }
+        pcbSnapshot = {
+          pcbName: pcbs[0].name,
+          pcbUuid: pcbs[0].uuid,
+          componentCount: components.length,
+          padCount: components.reduce((acc, c) => acc + c.pads.length, 0),
+          components,
+        };
+        pcbExported = true;
+      }
+    }
+  }
+} finally {
+  if (prevActiveTabId && eda.dmt_EditorControl.activateDocument) {
+    await eda.dmt_EditorControl.activateDocument(prevActiveTabId).catch(() => false);
   }
 }
 
 if (includePcb && !pcbExported) {
   throw new Error('Requested PCB layout could not be exported');
+}
+
+if (inlineReturn) {
+  const netlistText = await netJlc.text();
+  const bomBytes = new Uint8Array(await bomCsv.arrayBuffer());
+  const bomBase64 = uint8ToBase64(bomBytes);
+  return {
+    projectName: projectInfo ? projectInfo.friendlyName : (importedInfo ? importedInfo.friendlyName : ''),
+    projectUuid: projectInfo ? projectInfo.uuid : '',
+    pagesCount: pages.length,
+    pcbExported,
+    inlineData: {
+      netlistText,
+      bomBase64,
+      pcbSnapshot,
+    },
+  };
+}
+
+const netSaved = await eda.sys_FileSystem.saveFileToFileSystem(outDir + '/', netJlc, 'netlist.json');
+if (!netSaved) {
+  throw new Error('Failed to save netlist.json to ' + outDir);
+}
+const bomSaved = await eda.sys_FileSystem.saveFileToFileSystem(outDir + '/', bomCsv, 'bom.csv');
+if (!bomSaved) {
+  throw new Error('Failed to save bom.csv to ' + outDir);
+}
+if (includePcb && pcbSnapshot) {
+  const blob = new Blob([JSON.stringify(pcbSnapshot, null, 2)], { type: 'application/json' });
+  const savedPcb = await eda.sys_FileSystem.saveFileToFileSystem(outDir + '/', blob, 'pcb_layout.json');
+  if (!savedPcb) {
+    throw new Error('Failed to save pcb_layout.json to ' + outDir);
+  }
 }
 
 return {

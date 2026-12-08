@@ -34,7 +34,19 @@ pineye check \
 - 退出码 `1`：存在断言失败，读取 `<report.md>` 的“异常与失败明细”向用户汇报「规则名 → 位号 → 引脚 → 预期 vs 实际 → 修改建议」；
 - 退出码 `2`：规则格式错误或输入缺失，检查报错提示并修正参数。
 
-### 2. 若用户直接提供 `.epro2` 或 `.eprj3` 工程路径
+### 2. 若用户正在嘉立创 EDA 窗口中打开工程（最推荐）
+1. 先运行 `pineye sessions` 确认当前活动的 EDA 窗口（若仅有一个活动窗口可直接用 `--live`，多个窗口时指定 `--session <sessionId>`）。
+2. 若尚未建立规则，先只读导出一次用于生成规则草稿：
+   ```bash
+   pineye export --live --out-dir <tmp_dir>
+   ```
+3. 一键复核或探索布局优化（不会关闭或修改用户当前编辑窗口）：
+   ```bash
+   pineye run --live --rules <project.pineye.yaml> --report <report.md>
+   pineye optimize-pins --live --rules <project.pineye.yaml> --report <opt_report.md>
+   ```
+
+### 3. 若用户提供 `.epro2` 工程归档路径
 1. 若用户尚未编写 `.pineye.yaml` 规则：
    - 先运行 `pineye export --project <path> --out-dir <tmp_dir>` 只读导出 `netlist.json` 与 `bom.csv`；
    - 读取导出文件识别核心芯片与用户关心的连接/料号，生成一份规则草稿并**请用户确认**后保存为项目规则文件。
@@ -43,7 +55,7 @@ pineye check \
    pineye run --project <path> --rules <project.pineye.yaml> --report <report.md>
    ```
 
-### 3. 布局后探索引脚连接优化（V2）
+### 4. 离线分步探索引脚连接优化（V2）
 ```bash
 pineye export --project <path> --out-dir <tmp_dir> --include-pcb
 pineye optimize-pins \
