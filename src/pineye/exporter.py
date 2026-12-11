@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pineye.optimizer import validate_pcb_layout
+from pineye.scoring import validate_drc_results
 
 
 class ExportError(RuntimeError):
@@ -30,6 +31,8 @@ class ExportArtifacts:
     source_sha256_before: str | None
     source_sha256_after: str | None
     session_id: str | None = None
+    sch_drc_path: Path | None = None
+    pcb_drc_path: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -162,8 +165,24 @@ def _find_manifest(directory: Path) -> Path:
     return matches[0]
 
 
+def _snapshot_names(include_pcb: bool, include_drc: bool) -> list[str]:
+    names = ["netlist.json", "bom.csv"]
+    if include_pcb or include_drc:
+        names.append("pcb_layout.json")
+    if include_drc:
+        names.extend(("sch_drc.json", "pcb_drc.json"))
+    return names
+
+
+def _stage_drc(stage: Path, value: dict) -> None:
+    sch, pcb = value.get("schDrc"), value.get("pcbDrc")
+    validate_drc_results(sch, pcb)
+    for name, data in (("sch_drc.json", sch), ("pcb_drc.json", pcb)):
+        (stage / name).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def _check_clean_output_dir(target_out: Path) -> None:
-    for name in ("netlist.json", "bom.csv", "pcb_layout.json"):
+    for name in _snapshot_names(True, True):
         path = target_out / name
         if path.exists() or path.is_symlink():
             raise ExportError(f"输出目录已有快照文件，请使用新目录: {path}")
@@ -239,6 +258,7 @@ def export_live_session(
     session_id: str | None = None,
     lceda_bin: str = "auto",
     include_pcb: bool = False,
+    include_drc: bool = False,
 ) -> ExportArtifacts:
     """直连当前已打开的嘉立创 EDA 窗口只读导出网表、BOM 与可选 PCB 布局数据。"""
     target_out = Path(out_dir).resolve()
@@ -250,9 +270,8 @@ def export_live_session(
         protect_output(target_out, [project_source(Path(session.path))])
     target_out.mkdir(parents=True, exist_ok=True)
 
-    names = ["netlist.json", "bom.csv"]
-    if include_pcb:
-        names.append("pcb_layout.json")
+    include_pcb = include_pcb or include_drc
+    names = _snapshot_names(include_pcb, include_drc)
 
     with tempfile.TemporaryDirectory(prefix="pineye_script_") as tmp_root, tempfile.TemporaryDirectory(
         prefix=".pineye-", dir=target_out
@@ -262,6 +281,7 @@ def export_live_session(
         invoke_args = {
             "inlineReturn": True,
             "includePcb": include_pcb,
+            "includeDrc": include_drc,
             "edition": _detect_edition(resolved_bin),
         }
         invoke_res = _run_lceda(
@@ -277,9 +297,9 @@ def export_live_session(
                 "--args",
                 json.dumps(invoke_args, ensure_ascii=False),
                 "--timeout",
-                "90000",
+                "240000" if include_drc else "90000",
             ],
-            timeout=120,
+            timeout=270 if include_drc else 120,
         )
         val = invoke_res.get("value") or {}
         inline = val.get("inlineData") if isinstance(val, dict) else None
@@ -313,12 +333,16 @@ def export_live_session(
                 encoding="utf-8",
             )
 
+        if include_drc:
+            _stage_drc(stage, val)
         _publish_staged_artifacts(stage, target_out, names)
 
     return ExportArtifacts(
         netlist_path=target_out / "netlist.json",
         bom_path=target_out / "bom.csv",
         pcb_layout_path=target_out / "pcb_layout.json" if include_pcb else None,
+        sch_drc_path=target_out / "sch_drc.json" if include_drc else None,
+        pcb_drc_path=target_out / "pcb_drc.json" if include_drc else None,
         project_name=str(val.get("projectName") or f"session:{target_sid}"),
         source_sha256_before=None,
         source_sha256_after=None,
@@ -331,6 +355,7 @@ def export_project(
     out_dir: str | Path,
     lceda_bin: str = "auto",
     include_pcb: bool = False,
+    include_drc: bool = False,
 ) -> ExportArtifacts:
     """在临时隔离副本上通过 lceda-pro 导出网表和 BOM，并校验原工程零改动。"""
     entry = Path(project_path).resolve()
@@ -340,9 +365,8 @@ def export_project(
 
     target_out = Path(out_dir).resolve()
     protect_output(target_out, [src_path])
-    names = ["netlist.json", "bom.csv"]
-    if include_pcb:
-        names.append("pcb_layout.json")
+    include_pcb = include_pcb or include_drc
+    names = _snapshot_names(include_pcb, include_drc)
     _check_clean_output_dir(target_out)
 
     manifest = None
@@ -365,6 +389,7 @@ def export_project(
         invoke_args: dict[str, object] = {
             "outDir": stage.as_posix(),
             "includePcb": include_pcb,
+            "includeDrc": include_drc,
             "edition": _detect_edition(resolved_bin),
         }
 
@@ -401,9 +426,9 @@ def export_project(
                     "--args",
                     json.dumps(invoke_args, ensure_ascii=False),
                     "--timeout",
-                    "90000",
+                    "240000" if include_drc else "90000",
                 ],
-                timeout=120,
+                timeout=270 if include_drc else 120,
             )
             val = invoke_res.get("value") or {}
         finally:
@@ -420,6 +445,8 @@ def export_project(
         fingerprint_after = compute_path_fingerprint(src_path)
         if fingerprint_before != fingerprint_after:
             raise ExportError("检测到原工程文件指纹发生变化")
+        if include_drc:
+            _stage_drc(stage, val)
         for name in names:
             path = stage / name
             if not path.is_file() or not path.stat().st_size:
@@ -435,6 +462,8 @@ def export_project(
         netlist_path=target_out / "netlist.json",
         bom_path=target_out / "bom.csv",
         pcb_layout_path=target_out / "pcb_layout.json" if include_pcb else None,
+        sch_drc_path=target_out / "sch_drc.json" if include_drc else None,
+        pcb_drc_path=target_out / "pcb_drc.json" if include_drc else None,
         project_name=str(val.get("projectName") or src_path.stem),
         source_sha256_before=fingerprint_before,
         source_sha256_after=fingerprint_after,

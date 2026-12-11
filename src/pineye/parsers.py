@@ -51,8 +51,10 @@ def parse_netlist_json(path: str | Path) -> NetlistData:
 
     for comp_id, raw_comp in sorted(payload["components"].items()):
         if not isinstance(raw_comp, dict):
-            continue
-        props = raw_comp.get("props") or {}
+            raise ParseError(f"网表器件 {comp_id} 的记录必须为对象")
+        props = raw_comp.get("props", {})
+        if not isinstance(props, dict):
+            raise ParseError(f"网表器件 {comp_id} 的 props 必须为对象")
         designator = _clean(props.get("Designator"))
         if not designator:
             continue
@@ -63,27 +65,28 @@ def parse_netlist_json(path: str | Path) -> NetlistData:
             {k: list(v) for k, v in existing.pins_by_name.items()} if existing else {}
         )
 
-        pin_map = raw_comp.get("pinInfoMap") or {}
-        if isinstance(pin_map, dict):
-            for pin_key, raw_pin in sorted(pin_map.items()):
-                if not isinstance(raw_pin, dict):
-                    continue
-                number = _clean(raw_pin.get("number") or pin_key)
-                name = _clean(raw_pin.get("name"))
-                net = _clean(raw_pin.get("net"))
-                pin_obj = NetPin(
-                    designator=designator,
-                    number=number,
-                    name=name,
-                    net=net,
-                    pin_class=_clean(raw_pin.get("pinClass")),
-                )
-                if number:
-                    pins_by_number[number] = pin_obj
-                if name:
-                    pins_by_name.setdefault(name, []).append(pin_obj)
-                if net:
-                    nets.setdefault(net, []).append(pin_obj)
+        pin_map = raw_comp.get("pinInfoMap", {})
+        if not isinstance(pin_map, dict):
+            raise ParseError(f"器件 {designator} 的 pinInfoMap 必须为对象")
+        for pin_key, raw_pin in sorted(pin_map.items()):
+            if not isinstance(raw_pin, dict):
+                raise ParseError(f"器件 {designator} 的引脚 {pin_key} 记录必须为对象")
+            number = _clean(raw_pin.get("number") or pin_key)
+            name = _clean(raw_pin.get("name"))
+            net = _clean(raw_pin.get("net"))
+            pin_obj = NetPin(
+                designator=designator,
+                number=number,
+                name=name,
+                net=net,
+                pin_class=_clean(raw_pin.get("pinClass")),
+            )
+            if number:
+                pins_by_number[number] = pin_obj
+            if name:
+                pins_by_name.setdefault(name, []).append(pin_obj)
+            if net:
+                nets.setdefault(net, []).append(pin_obj)
 
         components[designator] = NetComponent(
             designator=designator,
@@ -128,6 +131,8 @@ def parse_netlist_json(path: str | Path) -> NetlistData:
             pins_by_name=pins_by_name,
         )
 
+    if not components:
+        raise ParseError("网表没有可识别位号的器件")
     for net_name in nets:
         nets[net_name].sort(key=lambda p: (p.designator, p.number))
 
@@ -148,20 +153,25 @@ def _detect_delimiter(header_line: str) -> str:
 
 
 def _parse_populate_flag(row: dict[str, str]) -> bool | None:
-    for col in ("Populate", "Add into BOM", "DNP", "Mounted"):
+    flags = set()
+    for col in ("Populate", "DNP", "Mounted"):
         val = _clean(row.get(col)).lower()
-        if not val:
-            continue
-        if col == "DNP":
-            if val in ("yes", "true", "1", "dnp"):
-                return False
-            if val in ("no", "false", "0"):
-                return True
-        else:
-            if val in ("yes", "true", "1", "是"):
-                return True
-            if val in ("no", "false", "0", "否", "dnp"):
-                return False
+        if val in ("yes", "true", "1", "是"):
+            flags.add(col != "DNP")
+        elif val in ("no", "false", "0", "否"):
+            flags.add(col == "DNP")
+        elif val == "dnp":
+            flags.add(False)
+    if len(flags) > 1:
+        raise ParseError(f"BOM 位号 {row.get('Designator', '')} 的贴片标记冲突")
+    if flags:
+        return flags.pop()
+    # 旧版本导出仅含 Add into BOM，有明确贴片标记时以贴片标记为准。
+    included = _clean(row.get("Add into BOM")).lower()
+    if included in ("yes", "true", "1", "是"):
+        return True
+    if included in ("no", "false", "0", "否", "dnp"):
+        return False
     return None
 
 
@@ -186,6 +196,8 @@ def parse_bom_csv(path: str | Path) -> dict[str, BomEntry]:
         raise ParseError(f"无法解析 BOM 表头: {file_path}")
 
     normalized_fields = [_clean(name) for name in reader.fieldnames]
+    if len(set(normalized_fields)) != len(normalized_fields):
+        raise ParseError("BOM 中有重复列名")
     if "Designator" not in normalized_fields:
         raise ParseError(f"BOM 缺少必须列 'Designator': {file_path}")
 
@@ -205,6 +217,8 @@ def parse_bom_csv(path: str | Path) -> dict[str, BomEntry]:
         populate_flag = _parse_populate_flag(row)
         designators = [item.strip() for item in raw_des.split(",") if item.strip()]
         for des in designators:
+            if des in entries:
+                raise ParseError(f"BOM 位号 {des} 重复（第 {reader.line_num} 行），请检查合并行和重复物料")
             entries[des] = BomEntry(
                 designator=des,
                 footprint=row.get("Footprint") or row.get("Package") or "",

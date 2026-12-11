@@ -13,17 +13,18 @@
 5. **四阶段评审、MCP 与扩展包验证**：
    - `review-schematic` / `review-placement` / `signoff` / `optimize-cost` 正常输出评分与红黄绿灯，黄灯确认忽略后分数与状态同步刷新（红灯不可忽略）；
    - `pineye mcp` STDIO JSON-RPC 正常响应 5 个工具；
-   - [pineye-assistant_v0.3.2.eext](./extension/dist/pineye-assistant_v0.3.2.eext) 压缩包清单 MD5 与脚本语法校验通过。
-6. **全量单元测试全通过**：9 个测试模块共 38 个单元测试用例全部通过。
+   - [pineye-assistant_v0.3.3.eext](./extension/dist/pineye-assistant_v0.3.3.eext) 压缩包清单 MD5 与脚本语法校验通过。
+6. **全量单元测试全通过**：13 个测试模块共 56 个单元测试用例全部通过。
 
 ---
 
 ## 二、 一键复现命令
 
-### 1. 运行全部单元测试（38 个用例）
+### 1. 运行全部单元测试（56 个用例）
 
 ```bash
 PYTHONPATH=src:. python3 -m unittest discover -s tests -v
+node tests/panel_project_state.cjs
 ```
 
 ### 2. 运行自动化验收脚本（离线快照模式，无需安装 EDA 客户端）
@@ -43,6 +44,20 @@ python3 scripts/run_acceptance.py \
 ---
 
 ## 三、 实测验收输出示例
+
+### 0.3.3 单板实机签核
+
+使用本机嘉立创 EDA 专业版对 CUBE 的 `.epro2` 副本运行 `export --include-drc`，并将同次导出的五份文件交给安装后的 `pineye signoff`。PCB DRC 返回 `passed`，违规数和执行失败数均为 0。综合签核为 **80/100，CONDITIONAL_GO**，0 项红灯，4 项黄灯。
+
+| 待复核项 | 投板前应核对的内容 |
+| --- | --- |
+| 原理图 DRC 规则 `ATTRMATCHCODE` | 在 EDA 中查看 U1、U5、U12 对应的告警详情。 |
+| U10 第 6 脚 `nRESET` 悬空 | 对照芯片数据手册和设计意图确认复位电平。 |
+| CON1、LCD1 各缺采购料号 | 两个位号的原厂型号和立创编号均为空，分别确认采购或手装安排。 |
+
+面板另用两个模拟 EDA 工程验证规则和黄灯记录隔离。本机 Bridge 的四个评审接口均可调用，MCP 的标准输入输出接口可列出 5 个工具。
+
+### CUBE 基线及故障注入报告
 
 已在真实 CUBE 工程上实测通过，生成的验收报告样本保存在：
 

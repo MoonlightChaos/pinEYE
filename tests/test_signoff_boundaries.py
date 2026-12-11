@@ -67,6 +67,15 @@ class TestSignoffBoundaries(unittest.TestCase):
             self.assertEqual(rc, 2)
             self.assertFalse((Path(tmp) / "report.md").exists())
 
+    def test_panel_ignores_are_project_scoped(self):
+        body = {"netlist": (BASE / "netlist.json").read_text(), "bomCsv": (BASE / "bom.csv").read_text(encoding="utf-16"),
+                "ignores": {}}
+        with patch("pineye.http_bridge.load_ignores", return_value={}) as load:
+            handle_api_request("/api/review-schematic", body)
+            load.assert_called_with(None)
+            handle_api_request("/api/review-schematic", body, Path("board-policy.json"))
+            load.assert_called_with(Path("board-policy.json"))
+
     def test_bridge_uses_service_owned_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "ignore.json"

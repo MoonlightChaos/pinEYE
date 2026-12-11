@@ -12,14 +12,15 @@ from pineye.models import BomEntry, NetComponent, NetlistData, NetPin
 from pineye.optimizer import validate_pcb_layout
 
 POWER_PIN_RE = re.compile(
-    r"^(?:V?CC|VDD[A-Z0-9_]*|AVDD|DVDD|3V3|P3V3|5V|VBUS|VBAT|VIN|VSYS)$",
+    r"^(?:VCC|VDD[A-Z0-9_]*|AVDD|DVDD|3V3|P3V3|5V|VBUS|VBAT|VIN|VSYS)$",
     re.IGNORECASE,
 )
 GND_PIN_RE = re.compile(r"^(?:GND|AGND|DGND|PGND|VSS[A-Z0-9_]*|AVSS|DVSS)$", re.IGNORECASE)
-POWER_NET_RE = re.compile(
-    r"(?:^|_)(?:VCC|VDD|3V3|P3V3|3\.3V|5V|12V|15V|24V|48V|VBUS|VBAT|VIN|VSYS)(?:$|_)",
-    re.IGNORECASE,
-)
+# 常见电源域限定词；保留 EN/SENSE 等信号后缀，以免给控制网赋予固定电压。
+RAIL_DOMAINS = {"A", "D", "ANA", "DIG", "IO", "AUX", "USB", "MCU", "CORE", "SYS", "ADC", "DAC", "RF", "PLL"}
+POSITIVE_SUPPLIES = {"VCC", "VDD", "AVDD", "DVDD", "VBUS", "VBAT", "VIN", "VSYS"}
+GROUND_RAILS = {"GND", "AGND", "DGND", "PGND", "VSS", "AVSS", "DVSS"}
+ZERO_OHM_RE = re.compile(r"0+(?:[.,]0+)?\s*(?:[rR]0*|[ΩΩω]|ohms?)?", re.IGNORECASE)
 GND_NET_RE = re.compile(r"(?:^|_)(?:GND|AGND|DGND|PGND|VSS)(?:$|_)", re.IGNORECASE)
 
 TX_PIN_RE = re.compile(r"(?:^|[/_\-])(?:UART\d*_?TXD?|USART\d*_?TXD?|TXD\d*|TX)(?:$|[/_\-])", re.IGNORECASE)
@@ -29,7 +30,7 @@ CONTROL_PIN_RE = re.compile(r"^(?:EN|CHIP_EN|NRST|RESET|RST|NRESET|BOOT\d*)$", r
 
 VOLTAGE_TOKEN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[Vv](?![A-Za-z])")
 RAIL_VOLTAGE_RE = re.compile(
-    r"(?:^|[_\-\s])(3V3|3\.3V|5V|9V|12V|15V|18V|24V|36V|48V)(?:$|[_\-\s])",
+    r"(?:(?:VCC|VDD|AVDD|DVDD|VIN|RAIL)_)?([+-]?)(?:P?(\d+)V(\d+)|(\d+(?:\.\d+)?)V)",
     re.IGNORECASE,
 )
 
@@ -70,17 +71,29 @@ def make_finding_key(rule_id: str, designator: str, pin: str, actual: str) -> st
     return hashlib.sha256(raw).hexdigest()[:12]
 
 
+def _rail_label(net_name: str) -> str:
+    label = net_name.strip().upper()
+    parts = label.split("_")
+    if parts[0] in RAIL_DOMAINS:
+        parts = parts[1:]
+    if parts and parts[-1] in RAIL_DOMAINS:
+        parts = parts[:-1]
+    return "_".join(parts)
+
+
 def _extract_rail_voltage(net_name: str) -> float | None:
-    m = RAIL_VOLTAGE_RE.search(net_name.upper())
-    if not m:
+    label = _rail_label(net_name)
+    if label in GROUND_RAILS:
+        return 0.0
+    match = RAIL_VOLTAGE_RE.fullmatch(label)
+    if not match:
         return None
-    token = m.group(1).upper().replace("V", ".")
-    if token.endswith("."):
-        token = token[:-1]
-    try:
-        return float(token)
-    except ValueError:
-        return None
+    sign, volts, fraction, decimal = match.groups()
+    return float(sign + (decimal or f"{volts}.{fraction}"))
+
+
+def _is_positive_supply(net_name: str) -> bool:
+    return _rail_label(net_name) in POSITIVE_SUPPLIES or (_extract_rail_voltage(net_name) or 0) > 0
 
 
 def _extract_rated_voltage(text: str) -> float | None:
@@ -120,7 +133,7 @@ def run_schematic_heuristics(
             if not pin.net:
                 continue
             pname = pin.name.split("/")[0].strip()
-            if POWER_PIN_RE.match(pname) and GND_NET_RE.search(pin.net):
+            if POWER_PIN_RE.match(pname) and _extract_rail_voltage(pin.net) == 0.0:
                 actual = f"{des}.{pnum} ({pin.name}) 接入了地网络 {pin.net}"
                 findings.append(
                     ReviewFinding(
@@ -138,7 +151,9 @@ def run_schematic_heuristics(
                         ignorable=False,
                     )
                 )
-            elif GND_PIN_RE.match(pname) and POWER_NET_RE.search(pin.net):
+            elif GND_PIN_RE.match(pname) and (
+                _rail_label(pin.net) in POSITIVE_SUPPLIES or (_extract_rail_voltage(pin.net) or 0) != 0
+            ):
                 actual = f"{des}.{pnum} ({pin.name}) 接入了电源网络 {pin.net}"
                 findings.append(
                     ReviewFinding(
@@ -167,7 +182,7 @@ def run_schematic_heuristics(
         # 若排除了以太网差分 RXP/RXN/TXP/TXN，检查 UART 同向碰撞
         if "ETH" in net_name.upper() or any(k in p.name.upper() for p in ic_pins for k in ("TXP", "TXN", "RXP", "RXN")):
             continue
-        if len(tx_ics) >= 2:
+        if len({pin.designator for pin in tx_ics}) >= 2:
             des_str = " & ".join(p.designator for p in tx_ics)
             pin_str = " & ".join(f"{p.designator}.{p.number}({p.name})" for p in tx_ics)
             actual = f"网络 {net_name} 同时连接多个输出发送端: {pin_str}"
@@ -187,7 +202,7 @@ def run_schematic_heuristics(
                     ignorable=False,
                 )
             )
-        if len(rx_ics) >= 2:
+        if len({pin.designator for pin in rx_ics}) >= 2 and len(rx_ics) == len(pins):
             des_str = " & ".join(p.designator for p in rx_ics)
             pin_str = " & ".join(f"{p.designator}.{p.number}({p.name})" for p in rx_ics)
             actual = f"网络 {net_name} 同时连接多个 RX 端且无发送源: {pin_str}"
@@ -219,54 +234,61 @@ def run_schematic_heuristics(
         rated_v = _extract_rated_voltage(desc_text)
         if rated_v is None:
             continue
-        for pnum, pin in sorted(comp.pins_by_number.items()):
-            rail_v = _extract_rail_voltage(pin.net)
-            if rail_v is None:
-                continue
-            if rail_v > rated_v:
-                actual = f"额定耐压 {rated_v:g}V 电容挂在 {rail_v:g}V 网络 '{pin.net}'"
-                findings.append(
-                    ReviewFinding(
-                        finding_key=make_finding_key("cap_overvoltage", des, pnum, actual),
-                        rule_id="heuristic_voltage_overstress",
-                        title="电容额定耐压低于所在电源网络电压",
-                        stage="schematic",
-                        source="heuristic",
-                        severity="error",
-                        designator=des,
-                        pin=pnum,
-                        expected=f"额定耐压 >= {rail_v * 1.5:.1f}V",
-                        actual=actual,
-                        hint="立即更换更高耐压电容，防止击穿烧毁。",
-                        ignorable=False,
-                    )
-                )
-            elif rail_v > rated_v * 0.7:
-                actual = f"额定耐压 {rated_v:g}V 电容用于 {rail_v:g}V 网络 '{pin.net}'（余量 <30%）"
-                findings.append(
-                    ReviewFinding(
-                        finding_key=make_finding_key("cap_low_derating", des, pnum, actual),
-                        rule_id="heuristic_voltage_derating",
-                        title="电容耐压降额裕量偏小",
-                        stage="schematic",
-                        source="heuristic",
-                        severity="warning",
-                        designator=des,
-                        pin=pnum,
-                        expected=f"推荐耐压 >= {rail_v * 1.5:.1f}V（留足降额）",
-                        actual=actual,
-                        hint="考虑直流偏置与浪涌余量，建议提高一档耐压或人工确认忽略。",
-                        ignorable=True,
-                    )
-                )
+        if len(comp.pins_by_number) != 2 or (bom and bom.populate is False):
+            continue
+        first, second = sorted(comp.pins_by_number.values(), key=lambda p: p.number)
+        v1 = _extract_rail_voltage(first.net)
+        v2 = _extract_rail_voltage(second.net)
+        if v1 is None or v2 is None:
+            continue
+        voltage = abs(v1 - v2)
+        if voltage <= rated_v * 0.7:
+            continue
+        overstress = voltage > rated_v
+        pins = f"{first.number}, {second.number}"
+        actual = f"{first.net} 与 {second.net} 标称压差 {voltage:g}V，电容额定耐压 {rated_v:g}V"
+        rule = "cap_overvoltage" if overstress else "cap_low_derating"
+        findings.append(
+            ReviewFinding(
+                finding_key=make_finding_key(rule, des, pins, actual),
+                rule_id="heuristic_voltage_overstress" if overstress else "heuristic_voltage_derating",
+                title="电容两端标称压差超过额定耐压" if overstress else "电容耐压降额裕量偏小",
+                stage="schematic",
+                source="heuristic",
+                severity="error" if overstress else "warning",
+                designator=des,
+                pin=pins,
+                expected=f"额定耐压 >= {voltage:g}V" if overstress else "标称压差不超过额定耐压的 70%",
+                actual=actual,
+                hint="核对两个电源轨和物料耐压，必要时提高额定电压。",
+                ignorable=not overstress,
+            )
+        )
 
     # 4. I2C 总线缺少上拉电阻（黄灯）
     for net_name, pins in sorted(netlist.nets.items()):
         if not BUS_SIGNAL_KEYWORDS["I2C"].search(net_name):
             continue
         ic_count = len({p.designator for p in pins if p.designator in netlist.components and _is_ic(netlist.components[p.designator])})
-        res_count = len({p.designator for p in pins if p.designator in netlist.components and _is_resistor(netlist.components[p.designator])})
-        if ic_count >= 2 and res_count == 0:
+        if ic_count < 2:
+            continue
+        has_pullup = False
+        for pin in pins:
+            resistor = netlist.components.get(pin.designator)
+            if resistor is None or not _is_resistor(resistor) or len(resistor.pins_by_number) != 2:
+                continue
+            entry = bom_entries.get(pin.designator)
+            if entry is None or entry.populate is False:
+                continue
+            if entry.populate is None and resistor.add_into_bom.casefold() in ("no", "false", "0"):
+                continue
+            resistance = entry.value or entry.comment
+            if ZERO_OHM_RE.fullmatch(resistance.strip()):
+                continue
+            if any(p.net != net_name and _is_positive_supply(p.net) for p in resistor.pins_by_number.values()):
+                has_pullup = True
+                break
+        if not has_pullup:
             des_str = ", ".join(sorted({p.designator for p in pins}))
             findings.append(
                 ReviewFinding(
@@ -279,8 +301,8 @@ def run_schematic_heuristics(
                     designator=des_str,
                     pin="-",
                     expected="SDA/SCL 网络应经上拉电阻接电源轨（如 4.7kΩ）",
-                    actual=f"网络 {net_name} 连接 {ic_count} 颗 IC，未挂接电阻",
-                    hint="如外部模块内部已集成上拉可确认忽略，否则请补充上拉电阻。",
+                    actual=f"网络 {net_name} 连接 {ic_count} 颗 IC，未找到已装、跨接正电源且未标为 0Ω 的两脚电阻",
+                    hint="核对电阻阵列、外部模块上拉和自定义电源名；如无上拉，请补充。",
                     ignorable=True,
                 )
             )

@@ -90,7 +90,7 @@ PYTHONPATH=src python3 -m pineye run \
 #### 4. 安装四按钮 `.eext` 扩展、HTTP Bridge 与 MCP Server
 ```bash
 # 1) 在 EasyEDA Pro / 嘉立创 EDA 中进入：设置 -> 扩展管理 -> 导入本地扩展
-#    选择 extension/dist/pineye-assistant_v0.3.2.eext（或运行 python3 extension/build_eext.py 打包）
+#    选择 extension/dist/pineye-assistant_v0.3.3.eext（或运行 python3 extension/build_eext.py 打包）
 
 # 2) 启动本地 HTTP Bridge（推荐，为扩展面板提供完整 YAML 规则与 Pin 优化能力）
 PYTHONPATH=src python3 -m pineye serve --port 18421 --ignores-file .pineye-ignores.json
@@ -104,6 +104,17 @@ PYTHONPATH=src python3 -m pineye review-placement --live --rules rules/cube.pine
 PYTHONPATH=src python3 -m pineye signoff --live --rules rules/cube.pineye.yaml
 PYTHONPATH=src python3 -m pineye optimize-cost --live
 ```
+
+要从同一块板一次取得网表、BOM、布局、原理图和 PCB DRC 明细，可执行以下两步。导出目录请使用新路径。
+
+```bash
+pineye export --project "/path/to/CUBE.epro2" --out-dir snapshot --include-drc
+pineye signoff --netlist snapshot/netlist.json --bom snapshot/bom.csv \
+  --pcb snapshot/pcb_layout.json --sch-drc snapshot/sch_drc.json \
+  --pcb-drc snapshot/pcb_drc.json --rules rules/cube.pineye.yaml
+```
+
+面板按工程保存规则和黄灯确认。首次从 0.3.2 升级时，请在目标工程粘贴并保存其 YAML，并重新确认仍适用的黄灯。修改规则文本会清除该工程旧的确认。服务地址、模型设置继续共用。显式传给 Bridge 的 `--ignores-file` 会应用于该服务的请求，请为其选择当前工程的文件。
 
 离线签核可传入同版 EDA 导出的 `--sch-drc sch-drc.json --pcb-drc pcb-drc.json`。缺少布局或任一 DRC 时会列出待补项，最高为 `CONDITIONAL_GO`。CLI 的退出码 0 可包含黄灯；CI 若要求绿灯，应读取 `--json` 的 `verdict` 并检查是否为 `GO`。
 
@@ -141,7 +152,7 @@ Bridge 默认接收本机和 EDA 面板来源。若客户端使用独立来源�
 | 检出「串口接反」错误 | 测试副本对调 `U14.11(RXD)` 与 `U14.12(TXD)` 网络 | 退出码为 `1`，定位 `U1 -> U14` 及引脚 `97/11`、`98/12` | 已通过 |
 | 检出「同封装错料」错误 | 测试副本保持 `U14` 封装不变，改为 `ESP-WROOM-02U-N4` / `C700000` | 退出码为 `1`，定位 `U14` 及错误型号/立创编号 | 已通过 |
 | 只读安全与直连不关窗 | `--live-eda` 前后校验 `.epro2` SHA-256；`--live` 跑完查会话存活 | 原工程指纹完全一致；用户会话保持 `alive` | 已通过 |
-| 四阶段评分、成本、MCP 与插件 | 运行 `signoff`/`optimize-cost`/`mcp` 及校验 `.eext` 包 | `U1` 交叉 `46->40`，`100nF` 检出 3 料号分散，38 项单测全过 | 已通过 |
+| 四阶段评分、成本、MCP 与插件 | 运行 `signoff`/`optimize-cost`/`mcp` 及校验 `.eext` 包 | `U1` 交叉 `46->40`，`100nF` 检出 3 料号分散，56 项单测全过 | 已通过 |
 
 #### 3 个可运行测试案例及预期结果
 
@@ -161,7 +172,7 @@ Bridge 默认接收本机和 EDA 面板来源。若客户端使用独立来源�
    ```
    预期：退出码 `0`，`U1` Port E 组飞线交叉估计由 `46` 降至 `40`（`-6`），欧氏总长由 `7475.02 mil` 降至 `7469.10 mil`。
 
-全量单元测试（38 个用例）：
+全量单元测试（56 个用例）：
 ```bash
 PYTHONPATH=src:. python3 -m unittest discover -s tests -v
 ```
@@ -192,11 +203,13 @@ Between schematic completion and PCB fabrication / SMT assembly, traditional Ele
   3. **Pre-Fab Sign-Off (`signoff`)**: Aggregates schematic, BOM completeness, layout, unignored warnings, and `PCB_Drc` into **`GO` / `CONDITIONAL_GO` / `NO_GO`**.
   4. **BOM Cost Optimization (`optimize-cost`)**: Reports `Basic` vs `Extended` part coverage, SMT feeder changeover opportunities, and split passive part consolidation.
 - **3 Integration Modes**:
-  - **4-Button `.eext` Extension** (`extension/dist/pineye-assistant_v0.3.2.eext`) inside EasyEDA Pro / LCEDA Pro, with optional OpenAI/DeepSeek API key config or one-click prompt copy for any external AI;
+  - **4-Button `.eext` Extension** (`extension/dist/pineye-assistant_v0.3.3.eext`) inside EasyEDA Pro / LCEDA Pro, with optional OpenAI/DeepSeek API key config or one-click prompt copy for any external AI;
   - **Local STDIO MCP Server** (`pineye mcp`) exposing 5 tools (`review_schematic`, `review_placement`, `pre_fab_signoff`, `optimize_bom_cost`, `ignore_warning`);
   - **Direct Live Window (`--live` / `--session`)**, **Isolated `.epro2` Copy (`--project`)**, and **Zero-EDA Offline CI (`check`)** with deterministic byte-identical Markdown output and CI exit codes (`0`=pass, `1`=assertion failed, `2`=runtime/input error).
 
 ---
+
+For a single-board project, `pineye export --project Board.epro2 --out-dir snapshot --include-drc` captures netlist, BOM, layout and both DRC results together. Pass `snapshot/sch_drc.json` and `snapshot/pcb_drc.json` to sign-off. Panel rules and acknowledgments are now project-specific. After upgrading from 0.3.2, save the intended rules in each project and confirm applicable warnings again.
 
 Offline sign-off accepts same-revision DRC results via `--sch-drc` and `--pcb-drc`. Missing layout or DRC evidence limits the verdict to `CONDITIONAL_GO`. For a green-only CI gate, check the JSON verdict for `GO`. Placement, sign-off and custom rules require the bridge when using the extension.
 
@@ -251,7 +264,7 @@ PYTHONPATH=src python3 -m pineye mcp
 | Detect swapped UART TX/RX | Swap `U14.11(RXD)` & `U14.12(TXD)` nets in copy | Exit `1`, pinpoints `U1 -> U14` pins `97/11`, `98/12` | Passed |
 | Detect wrong MPN (same footprint) | Replace `U14` MPN/LCSC keeping footprint unchanged | Exit `1`, pinpoints `U14` & wrong part | Passed |
 | Read-only & live-window safety | SHA-256 check on `.epro2`; `sessions` check after `--live` | Source unchanged; live window stays `alive` | Passed |
-| 4-stage, Cost, MCP & `.eext` | Run `signoff`, `optimize-cost`, `mcp`, `.eext` check | Crossings `46->40`, 3x `100nF` flagged, 38 tests pass | Passed |
+| 4-stage, Cost, MCP & `.eext` | Run `signoff`, `optimize-cost`, `mcp`, `.eext` check | Crossings `46->40`, 3x `100nF` flagged, 56 tests pass | Passed |
 
 Runnable verification commands:
 ```bash
@@ -264,7 +277,7 @@ python3 scripts/run_acceptance.py
 # Case 3: Post-placement pin optimization (expect exit 0, crossings 46 -> 40)
 PYTHONPATH=src python3 -m pineye optimize-pins --netlist examples/cube/baseline/netlist.json --pcb examples/cube/baseline/pcb_layout.json --rules rules/cube.pineye.yaml
 
-# Full unit test suite (38 tests)
+# Full unit test suite (56 tests)
 PYTHONPATH=src:. python3 -m unittest discover -s tests -v
 ```
 
@@ -277,7 +290,7 @@ PYTHONPATH=src:. python3 -m unittest discover -s tests -v
 ├── README.md
 ├── ACCEPTANCE.md                 # Acceptance criteria & live EDA verification guide
 ├── SKILL.md                      # AI Agent skill definition
-├── 修改说明.md                    # Changelog (v0.1.0 -> v0.3.2)
+├── 修改说明.md                    # Changelog (v0.1.0 -> v0.3.3)
 ├── pyproject.toml
 ├── rules/cube.pineye.yaml        # Example ruleset for CUBE (CH32V307 + ESP8266)
 ├── extension/                    # EasyEDA Pro & LCEDA Pro 4-button .eext extension
@@ -286,9 +299,9 @@ PYTHONPATH=src:. python3 -m unittest discover -s tests -v
 │   ├── iframe/panel.html
 │   ├── images/logo.png
 │   ├── build_eext.py
-│   └── dist/pineye-assistant_v0.3.2.eext
+│   └── dist/pineye-assistant_v0.3.3.eext
 ├── examples/cube/                # Exported CUBE snapshots & sample reports
 ├── scripts/run_acceptance.py     # End-to-end acceptance runner
 ├── src/pineye/                   # Core Python package (CLI, exporter, heuristics, scoring, cost, MCP, HTTP bridge)
-└── tests/                        # 38 unit & regression tests
+└── tests/                        # 56 unit & regression tests
 ```

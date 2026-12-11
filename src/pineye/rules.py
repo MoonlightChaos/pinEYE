@@ -182,15 +182,19 @@ def _parse_via(raw_list: Any, ctx: str) -> list[ViaHopSpec]:
         _check_keys(item, "designator pins in_pin out_pin", item_ctx)
         designator = _req_str(item, "designator", item_ctx)
         if "pins" in item:
-            pins = item["pins"]
-            if not isinstance(pins, list) or len(pins) != 2:
+            if "in_pin" in item or "out_pin" in item:
+                raise RuleSchemaError(f"{item_ctx} 的 pins 与 in_pin/out_pin 只能选用一种写法")
+            pins = _opt_str_list(item, "pins", item_ctx)
+            if len(pins) != 2:
                 raise RuleSchemaError(f"{item_ctx}.pins 必须为长度为 2 的引脚列表 [in_pin, out_pin]")
-            in_pin, out_pin = str(pins[0]).strip(), str(pins[1]).strip()
+            in_pin, out_pin = pins
         else:
             in_pin = _opt_str(item, "in_pin")
             out_pin = _opt_str(item, "out_pin")
         if not in_pin or not out_pin:
             raise RuleSchemaError(f"{item_ctx} 必须指定有效的 in_pin 与 out_pin（或 pins: [in, out]）")
+        if in_pin == out_pin:
+            raise RuleSchemaError(f"{item_ctx} 串联器件的输入和输出须使用不同引脚")
         hops.append(ViaHopSpec(designator=designator, in_pin=in_pin, out_pin=out_pin))
     return hops
 

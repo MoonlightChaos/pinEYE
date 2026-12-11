@@ -82,6 +82,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--eda-bin", "--lceda-bin", dest="lceda_bin", default="auto", help="EDA CLI 路径或命令名（默认自动探测 lceda-pro / easyeda-pro）")
     p_export.add_argument("--include-pcb", action="store_true", help="同时导出 PCB 元件与焊盘布局快照")
 
+    p_export.add_argument("--include-drc", action="store_true", help="同时导出本版布局、原理图和 PCB 的详细 DRC 证据")
+
     # check (V1 严格规则)
     p_check = sub.add_parser("check", help="离线读取网表、BOM 与规则文件执行严格规则校验（CI 友好）")
     p_check.add_argument("--netlist", required=True, help="JLCEDA / EasyEDA JSON 网表路径")
@@ -202,6 +204,7 @@ def _acquire_eda_artifacts(
     out_dir: str | Path,
     lceda_bin: str,
     include_pcb: bool,
+    include_drc: bool = False,
 ) -> ExportArtifacts:
     use_live = live or bool(session)
     if project and use_live:
@@ -214,14 +217,14 @@ def _acquire_eda_artifacts(
             out_dir=out_dir,
             session_id=session,
             lceda_bin=lceda_bin,
-            include_pcb=include_pcb,
+            include_pcb=include_pcb, include_drc=include_drc,
         )
     assert project is not None
     return export_project(
         project_path=project,
         out_dir=out_dir,
         lceda_bin=lceda_bin,
-        include_pcb=include_pcb,
+        include_pcb=include_pcb, include_drc=include_drc,
     )
 
 
@@ -339,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
                 out_dir=args.out_dir,
                 lceda_bin=args.lceda_bin,
                 include_pcb=args.include_pcb,
+                include_drc=args.include_drc,
             )
             print(
                 json.dumps(
@@ -350,6 +354,8 @@ def main(argv: list[str] | None = None) -> int:
                         "netlist": str(artifacts.netlist_path),
                         "bom": str(artifacts.bom_path),
                         "pcbLayout": str(artifacts.pcb_layout_path) if artifacts.pcb_layout_path else None,
+                        "schDrc": str(artifacts.sch_drc_path) if artifacts.sch_drc_path else None,
+                        "pcbDrc": str(artifacts.pcb_drc_path) if artifacts.pcb_drc_path else None,
                         "sourceSha256": artifacts.source_sha256_after,
                     },
                     ensure_ascii=False,

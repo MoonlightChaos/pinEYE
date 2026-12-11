@@ -202,7 +202,7 @@
       </div>
     </div>
     <div class="field" style="margin-top:8px;">
-      <label>工程规则 YAML（可选，粘贴 `.pineye.yaml` 内容启用定制引脚与白名单规则）</label>
+      <label>当前工程规则 YAML（可选，粘贴 `.pineye.yaml` 内容启用定制引脚与白名单规则）</label>
       <textarea id="cfgRulesYaml" rows="5" placeholder="version: 1&#10;project: MyBoard&#10;connections: ..."></textarea>
     </div>
     <div style="margin-top:8px; display:flex; gap:8px;">
@@ -216,8 +216,9 @@
 
   <script>
     (function () {
-      const STORAGE_CFG = 'pineye_ext_config_v1';
-      const STORAGE_IGNORES = 'pineye_ext_ignores_v1';
+      const STORAGE_CFG = 'pineye_ext_config_v2';
+      const PROJECT_KEY = 'pineye_review_project_v2_';
+      let projectId = null;
       const PENDING_ACTION_KEY = 'pineye_pending_action';
 
       let lastReportData = null;
@@ -241,16 +242,47 @@
           .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
+      async function activeProjectId() {
+        if (typeof eda === 'undefined' || !eda.dmt_Project?.getCurrentProjectInfo) return '';
+        const info = await eda.dmt_Project.getCurrentProjectInfo();
+        return typeof info?.uuid === 'string' ? info.uuid.trim() : '';
+      }
+
+      async function loadProjectState() {
+        const id = await activeProjectId();
+        if (id === projectId && id) return false;
+        const saved = id && eda.sys_Storage
+          ? await eda.sys_Storage.getExtensionUserConfig(PROJECT_KEY + id)
+          : null;
+        const changed = id !== projectId;
+        projectId = id;
+        config.rulesYaml = typeof saved?.rulesYaml === 'string' ? saved.rulesYaml : '';
+        ignores = saved?.ignores && typeof saved.ignores === 'object' ? saved.ignores : {};
+        el('cfgRulesYaml').value = config.rulesYaml;
+        lastReportData = null;
+        return changed;
+      }
+
+      async function saveProjectState(rulesYaml, confirmations) {
+        const id = projectId;
+        if (!id || id !== await activeProjectId() || id !== projectId) {
+          throw new Error('工程已切换或缺少工程 ID，请重新打开当前工程的设置或重新检查');
+        }
+        await eda.sys_Storage.setExtensionUserConfig(PROJECT_KEY + id, { rulesYaml, ignores: confirmations });
+        if (id !== projectId) return;
+        config.rulesYaml = rulesYaml;
+        ignores = confirmations;
+      }
+
       async function loadState() {
         try {
           if (typeof eda !== 'undefined' && eda.sys_Storage) {
-            const savedCfg = await eda.sys_Storage.getExtensionUserConfig(STORAGE_CFG);
+            const savedCfg = await eda.sys_Storage.getExtensionUserConfig(STORAGE_CFG)
+              || await eda.sys_Storage.getExtensionUserConfig('pineye_ext_config_v1');
             if (savedCfg && typeof savedCfg === 'object') {
-              config = Object.assign({}, config, savedCfg);
-            }
-            const savedIgn = await eda.sys_Storage.getExtensionUserConfig(STORAGE_IGNORES);
-            if (savedIgn && typeof savedIgn === 'object') {
-              ignores = savedIgn;
+              for (const key of ['bridgeUrl', 'aiBaseUrl', 'aiKey', 'aiModel']) {
+                if (typeof savedCfg[key] === 'string') config[key] = savedCfg[key];
+              }
             }
           }
         } catch (e) {}
@@ -258,7 +290,7 @@
         el('cfgAiBaseUrl').value = config.aiBaseUrl;
         el('cfgAiKey').value = config.aiKey;
         el('cfgAiModel').value = config.aiModel;
-        el('cfgRulesYaml').value = config.rulesYaml;
+        await loadProjectState();
       }
 
       async function checkBridgeHealth() {
@@ -304,6 +336,10 @@
           if (needSch) {
             const pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
             if (!pages || !pages.length) throw new Error('当前工程没有原理图页');
+            if (needPcb && pages.length > 1 && (pages.some(p => !p.parentSchematicUuid) ||
+                new Set(pages.map(p => p.parentSchematicUuid)).size !== 1)) {
+              throw new Error('此评审需要同一块板的原理图与 PCB，请提供单板快照');
+            }
             const tab = await eda.dmt_EditorControl.openDocument(pages[0].uuid);
             if (!tab || !(await eda.dmt_EditorControl.waitForDocumentReady(tab, 30000))) {
               throw new Error('原理图加载超时');
@@ -325,6 +361,7 @@
           }
           if (needPcb) {
             const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+            if (pcbs && pcbs.length > 1) throw new Error('发现多个 PCB 文档，请提供明确的单板快照');
             if (!pcbs || !pcbs.length) {
               if (!needSch) throw new Error('当前工程没有 PCB 文档');
             } else {
@@ -514,6 +551,8 @@
       }
 
       function renderStageResult(data) {
+        const reportProject = projectId;
+        const reportRules = config.rulesYaml;
         const s = data.summary;
         if (!s || !['RED', 'YELLOW', 'GREEN'].includes(s.light) || !Number.isFinite(s.score)) {
           throw new Error('评审结果缺少有效评分');
@@ -564,9 +603,14 @@
         resultArea.querySelectorAll('[data-ignore]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const key = btn.getAttribute('data-ignore');
-            ignores[key] = { reason: 'EDA 面板人工确认忽略' };
-            if (typeof eda !== 'undefined' && eda.sys_Storage) {
-              await eda.sys_Storage.setExtensionUserConfig(STORAGE_IGNORES, ignores).catch(() => {});
+            try {
+              if (reportProject !== projectId || reportRules !== config.rulesYaml || lastReportData !== data) {
+                throw new Error('工程或规则已经变化，请重新检查后确认');
+              }
+              await saveProjectState(config.rulesYaml, { ...ignores, [key]: { reason: 'EDA 面板人工确认忽略' } });
+            } catch (err) {
+              resultArea.prepend(document.createTextNode(String(err.message || err)));
+              return;
             }
             if (lastMode) void runAction(lastMode);
           });
@@ -581,11 +625,15 @@
         resultArea.innerHTML = '<div>正在从嘉立创 EDA 只读采集当前工程数据并运行复核，请稍候...</div>';
 
         try {
+          await loadProjectState();
+          const reviewProject = projectId;
+          const reviewRules = config.rulesYaml;
           const needSch = true;
           const needPcb = (mode === 'placement' || mode === 'signoff');
           const needDrc = (mode === 'schematic' || mode === 'signoff');
           const snap = await collectEdaSnapshot(needSch, needPcb, needDrc);
 
+          if (reviewProject !== await activeProjectId()) throw new Error('采集时已切换工程，请重新检查');
           const endpointMap = {
             schematic: '/api/review-schematic',
             placement: '/api/review-placement',
@@ -606,13 +654,13 @@
                 pcbLayout: snap.pcbLayout,
                 schDrc: snap.schDrc,
                 pcbDrc: snap.pcbDrc,
-                rulesYaml: config.rulesYaml,
+                rulesYaml: reviewRules,
                 ignores,
                 aiConfig: { apiKey: config.aiKey, baseUrl: config.aiBaseUrl, model: config.aiModel },
               }),
             });
           } catch (networkError) {
-            if (config.rulesYaml.trim() || mode === 'placement' || mode === 'signoff') {
+            if (reviewRules.trim() || mode === 'placement' || mode === 'signoff') {
               throw new Error('本次检查需要完整引擎，请启动 pineye serve 并确认 Bridge 地址');
             }
             data = runBuiltinFallback(mode, snap);
@@ -624,6 +672,8 @@
             data = j;
           }
 
+          if (reviewProject !== await activeProjectId()) throw new Error('评审时已切换工程，请重新检查');
+          if (reviewRules !== config.rulesYaml) throw new Error('评审时已修改规则，请重新检查');
           lastReportData = data;
           if (mode === 'cost') renderCostResult(data);
           else renderStageResult(data);
@@ -639,7 +689,8 @@
         btn.addEventListener('click', () => void runAction(btn.getAttribute('data-action')));
       });
 
-      el('btnToggleSettings').addEventListener('click', () => {
+      el('btnToggleSettings').addEventListener('click', async () => {
+        await loadProjectState();
         el('settingsPanel').classList.toggle('hidden');
       });
 
@@ -648,20 +699,32 @@
         config.aiBaseUrl = el('cfgAiBaseUrl').value.trim() || 'https://api.deepseek.com/v1';
         config.aiKey = el('cfgAiKey').value.trim();
         config.aiModel = el('cfgAiModel').value.trim() || 'deepseek-chat';
-        config.rulesYaml = el('cfgRulesYaml').value;
-        if (typeof eda !== 'undefined' && eda.sys_Storage) {
-          await eda.sys_Storage.setExtensionUserConfig(STORAGE_CFG, config).catch(() => {});
-          eda.sys_Message.showToastMessage('配置已保存', 'success', 2);
+        const rulesYaml = el('cfgRulesYaml').value;
+        try {
+          if (rulesYaml !== config.rulesYaml) {
+            await saveProjectState(rulesYaml, {});
+            lastReportData = null;
+          }
+          if (typeof eda !== 'undefined' && eda.sys_Storage) {
+            const { bridgeUrl, aiBaseUrl, aiKey, aiModel } = config;
+            await eda.sys_Storage.setExtensionUserConfig(STORAGE_CFG, { bridgeUrl, aiBaseUrl, aiKey, aiModel });
+            eda.sys_Message.showToastMessage('配置已保存', 'success', 2);
+          }
+        } catch (err) {
+          resultArea.prepend(document.createTextNode(String(err.message || err)));
+          return;
         }
         el('settingsPanel').classList.add('hidden');
         void checkBridgeHealth();
       });
 
       el('btnClearIgnores').addEventListener('click', async () => {
-        ignores = {};
-        if (typeof eda !== 'undefined' && eda.sys_Storage) {
-          await eda.sys_Storage.setExtensionUserConfig(STORAGE_IGNORES, ignores).catch(() => {});
-          eda.sys_Message.showToastMessage('已清空忽略记录', 'info', 2);
+        try {
+          await saveProjectState(config.rulesYaml, {});
+          eda.sys_Message.showToastMessage('已清空本工程的忽略记录', 'info', 2);
+        } catch (err) {
+          resultArea.prepend(document.createTextNode(String(err.message || err)));
+          return;
         }
         if (lastMode) void runAction(lastMode);
       });

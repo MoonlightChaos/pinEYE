@@ -76,7 +76,11 @@ def handle_api_request(path: str, body: dict[str, Any], default_ignores_path: Pa
     netlist, bom_entries, pcb_layout, rules, inline_ignores = _parse_inline_inputs(body)
     if path in ("/api/optimize-cost", "/api/pre-fab-signoff", "/api/review-schematic") and not bom_entries:
         raise ValueError("缺少包含器件明细的 BOM")
-    file_ignores = load_ignores(default_ignores_path or Path(".pineye-ignores.json"))
+    # 面板每次传递当前工程的确认列表。仅显式配置的服务端策略可叠加到该列表。
+    policy = default_ignores_path
+    if policy is None and "ignores" not in body:
+        policy = Path(".pineye-ignores.json")
+    file_ignores = load_ignores(policy)
     ignores = {**file_ignores, **inline_ignores}
     ai_cfg = AIConfig.from_env_or_dict(body.get("aiConfig"))
 

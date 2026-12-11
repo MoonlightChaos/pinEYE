@@ -3,7 +3,8 @@ const args = __CLI__.args || {};
 const outDir = args.outDir || '';
 const epro2Path = args.epro2Path || '';
 const projDir = args.projDir || '';
-const includePcb = Boolean(args.includePcb);
+const includeDrc = Boolean(args.includeDrc);
+const includePcb = Boolean(args.includePcb) || includeDrc;
 const inlineReturn = Boolean(args.inlineReturn);
 const edition = String(args.edition || 'lceda').toLowerCase();
 
@@ -82,6 +83,8 @@ if (eda.dmt_EditorControl.getSplitScreenTree) {
 let netJlc = null;
 let bomCsv = null;
 let pcbSnapshot = null;
+let schDrc;
+let pcbDrc;
 let pcbExported = false;
 
 try {
@@ -92,6 +95,14 @@ try {
   const schReady = await eda.dmt_EditorControl.waitForDocumentReady(schTabId, 60000);
   if (!schReady) {
     throw new Error('Schematic page timed out waiting for ready');
+  }
+
+  if (includePcb && pages.length > 1 && (pages.some(p => !p.parentSchematicUuid) ||
+      new Set(pages.map(p => p.parentSchematicUuid)).size !== 1)) {
+    throw new Error('布局快照需要一个明确的原理图；此工程包含多套或未标明归属的图页');
+  }
+  if (includeDrc) {
+    schDrc = await eda.sch_Drc.check(true, false, true);
   }
 
   const netTypes = edition === 'easyeda' ? ['EasyEDA', 'JLCEDA'] : ['JLCEDA', 'EasyEDA'];
@@ -112,9 +123,13 @@ try {
 
   if (includePcb && eda.dmt_Pcb && eda.dmt_Pcb.getAllPcbsInfo) {
     const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+    if (pcbs?.length > 1) {
+      throw new Error('发现多个 PCB 文档，需要明确的单板快照');
+    }
     if (pcbs && pcbs.length > 0) {
       const pcbTabId = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
       if (pcbTabId && (await eda.dmt_EditorControl.waitForDocumentReady(pcbTabId, 60000))) {
+        if (includeDrc) pcbDrc = await eda.pcb_Drc.checkDetailed();
         const rawComponents = await eda.pcb_PrimitiveComponent.getAll();
         const components = [];
         for (const comp of Array.isArray(rawComponents) ? rawComponents : []) {
@@ -171,6 +186,7 @@ if (inlineReturn) {
     projectUuid: projectInfo ? projectInfo.uuid : '',
     pagesCount: pages.length,
     pcbExported,
+    schDrc, pcbDrc,
     inlineData: {
       netlistText,
       bomBase64,
@@ -199,6 +215,7 @@ return {
   projectName: projectInfo ? projectInfo.friendlyName : (importedInfo ? importedInfo.friendlyName : ''),
   projectUuid: projectInfo ? projectInfo.uuid : '',
   pagesCount: pages.length,
+  schDrc, pcbDrc,
   netlistFile: outDir + '/netlist.json',
   bomFile: outDir + '/bom.csv',
   pcbExported,

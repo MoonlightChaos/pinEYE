@@ -105,27 +105,45 @@ TOOLS_SCHEMA = [
 
 
 def _load_inputs_from_args(args: dict[str, Any], need_bom: bool, need_pcb: bool) -> tuple[Any, dict, dict | None]:
-    if args.get("netlist") and (not need_bom or args.get("bom")) and (not need_pcb or args.get("pcb")):
+    live = args.get("live", False)
+    if not isinstance(live, bool):
+        raise ValueError("live 必须是布尔值")
+    for key in ("netlist", "bom", "pcb", "project", "session_id"):
+        value = args.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise ValueError(f"{key} 必须是非空字符串")
+
+    use_live = live or bool(args.get("session_id"))
+    use_project = bool(args.get("project"))
+    use_files = any(args.get(key) for key in ("netlist", "bom", "pcb"))
+    if sum((use_live, use_project, use_files)) != 1:
+        raise ValueError("请选择一个数据来源：离线快照、project 工程或 live/session_id 活动会话")
+
+    if use_files:
+        if not args.get("netlist"):
+            raise ValueError("离线模式缺少 netlist")
+        if need_bom and not args.get("bom"):
+            raise ValueError("离线模式缺少 bom")
+        if need_pcb and not args.get("pcb"):
+            raise ValueError("离线模式缺少 pcb")
         netlist = parse_netlist_json(args["netlist"])
         bom = parse_bom_csv(args["bom"]) if args.get("bom") else {}
         pcb = json.loads(Path(args["pcb"]).read_text(encoding="utf-8")) if args.get("pcb") else None
         return netlist, bom, pcb
 
     with tempfile.TemporaryDirectory(prefix="pineye_mcp_") as tmp_dir:
-        if args.get("live") or args.get("session_id"):
+        if use_live:
             artifacts = export_live_session(
                 out_dir=tmp_dir,
                 session_id=args.get("session_id"),
                 include_pcb=need_pcb,
             )
-        elif args.get("project"):
+        else:
             artifacts = export_project(
                 project_path=args["project"],
                 out_dir=tmp_dir,
                 include_pcb=need_pcb,
             )
-        else:
-            raise ValueError("请提供 (netlist/bom[/pcb])，或指定 project，或设置 live=true 直连 EDA 窗口")
 
         netlist = parse_netlist_json(artifacts.netlist_path)
         bom = parse_bom_csv(artifacts.bom_path)

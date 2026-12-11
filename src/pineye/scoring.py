@@ -157,17 +157,32 @@ def _convert_pcb_drc(pcb_drc: dict[str, Any] | list[Any] | None) -> list[ReviewF
     raw_list = pcb_drc
     if isinstance(pcb_drc, dict):
         raw_list = pcb_drc.get("violations", pcb_drc.get("errors"))
-        if pcb_drc.get("passed") is False and raw_list == []:
-            raw_list = ["PCB DRC 未通过，客户端没有返回违规明细"]
     if not isinstance(raw_list, list):
         raise ValueError("PCB DRC 缺少有效的违规明细数组")
+
+    if isinstance(pcb_drc, dict):
+        # IPCB_DrcResult 提供状态和计数；旧版快照可以只含明细。
+        state = pcb_drc.get("state")
+        if "state" in pcb_drc and state not in ("passed", "failed"):
+            raise ValueError(f"PCB DRC 未提供已完成的检查结果，state={state!r}")
+        for key in ("failedItems", "totalCount"):
+            if key in pcb_drc and (type(pcb_drc[key]) is not int or pcb_drc[key] < 0):
+                raise ValueError(f"PCB DRC {key} 必须为非负整数")
+        if pcb_drc.get("failedItems", 0) > 0:
+            raise ValueError(f"PCB DRC 有 {pcb_drc['failedItems']} 项检查执行失败，请重新导出完整结果")
+        if "totalCount" in pcb_drc and pcb_drc["totalCount"] != len(raw_list):
+            raise ValueError("PCB DRC totalCount 与违规明细数量不一致")
+        if "passed" in pcb_drc and type(pcb_drc["passed"]) is not bool:
+            raise ValueError("PCB DRC passed 必须为布尔值")
+        if not raw_list and (state == "failed" or pcb_drc.get("passed") is False):
+            raw_list = ["PCB DRC 未通过，客户端没有返回违规明细"]
 
     items: list[ReviewFinding] = []
     for idx, v in enumerate(raw_list):
         if isinstance(v, str):
             msg, rule = v, f"pcb_drc_{idx}"
         elif isinstance(v, dict):
-            msg = str(v.get("message") or v.get("description") or v.get("name") or v)
+            msg = str(v.get("explanation") or v.get("message") or v.get("description") or v.get("name") or v)
             rule = str(v.get("ruleName") or v.get("type") or f"pcb_drc_{idx}")
         else:
             raise ValueError("DRC 违规条目格式错误")
@@ -188,6 +203,14 @@ def _convert_pcb_drc(pcb_drc: dict[str, Any] | list[Any] | None) -> list[ReviewF
             )
         )
     return items
+
+
+def validate_drc_results(sch_drc: list[Any], pcb_drc: dict[str, Any] | list[Any]) -> None:
+    """验证一次双端 DRC 导出的完整性；有效的违规明细也应保留供签核处理。"""
+    if sch_drc is None or pcb_drc is None:
+        raise ValueError("DRC 导出需要同时提供 SCH 和 PCB 的详细结果")
+    _convert_sch_drc(sch_drc)
+    _convert_pcb_drc(pcb_drc)
 
 
 def review_schematic(
@@ -296,6 +319,17 @@ def pre_fab_signoff(
 
     raw.extend(_convert_pcb_drc(pcb_drc))
 
+    for des in sorted(netlist.components.keys() - bom_entries.keys()):
+        if netlist.components[des].add_into_bom.lower() in ("yes", "true", "1", "是"):
+            raw.append(ReviewFinding(
+                finding_key=make_finding_key("bom_missing_designator", des, "-", "missing"),
+                rule_id="signoff_bom_missing_designator", title="下单 BOM 漏列位号",
+                stage="signoff", source="rule", severity="error", designator=des, pin="-",
+                expected="网表标记为加入 BOM 的器件应出现在下单清单",
+                actual=f"BOM 中缺少 {des}", hint="核对工程版本、导出筛选条件和同料合并行中的位号列表。",
+                ignorable=False,
+            ))
+
     # BOM 下单完整性：已加入 BOM 的器件不可缺少封装，缺少 MPN/立创编号给黄灯
     for des, bom in sorted(bom_entries.items()):
         if bom.populate is False:
@@ -342,7 +376,7 @@ def pre_fab_signoff(
         reason = f"存在 {summary.error_count} 项红灯阻断问题，强烈建议修复后再投板。"
     elif summary.light == "YELLOW":
         verdict = "CONDITIONAL_GO"
-        reason = f"无红灯硬性错误，存在 {summary.warning_count} 项待确认项。请逐项处理并补齐缺失的检查结果。"
+        reason = f"有 {summary.warning_count} 项黄灯，请在投板前逐项复核。"
     else:
         verdict = "GO"
         reason = "原理图、BOM、布局及 DRC 复核均通过（绿灯），满足投板条件。"
