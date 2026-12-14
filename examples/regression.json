@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "cube",
+      "inputs": {
+        "netlist": "cube/baseline/netlist.json",
+        "bom": "cube/baseline/bom.csv",
+        "rules": "../rules/cube.pineye.yaml"
+      },
+      "cases": [
+        {"id": "baseline", "command": "check", "expect": {"exit": 0, "rule_ids": [], "pass_count": 14}},
+        {
+          "id": "uart-swapped",
+          "command": "check",
+          "set_pin_nets": [
+            {"designator": "U14", "pin": "11", "from": "ESP_RXD", "to": "ESP_TXD"},
+            {"designator": "U14", "pin": "12", "from": "ESP_TXD", "to": "ESP_RXD"}
+          ],
+          "expect": {"exit": 1, "rule_ids": ["ch32_to_esp_rxd", "ch32_to_esp_txd"], "pass_count": 12}
+        }
+      ]
+    },
+    {
+      "id": "pulse-link",
+      "inputs": {
+        "netlist": "pulse_link/baseline/netlist.json",
+        "bom": "pulse_link/baseline/bom.csv",
+        "rules": "pulse_link/rules.yaml",
+        "pcb": "pulse_link/baseline/pcb_layout.json",
+        "sch_drc": "pulse_link/baseline/sch_drc.json",
+        "pcb_drc": "pulse_link/baseline/pcb_drc.json"
+      },
+      "cases": [
+        {"id": "baseline", "command": "check", "expect": {"exit": 0, "rule_ids": [], "pass_count": 4}},
+        {"id": "complete-signoff", "command": "signoff", "expect": {"exit": 0, "rule_ids": [], "verdict": "GO"}},
+        {
+          "id": "five-volt-supply",
+          "command": "check",
+          "inputs": {"rules": "pulse_link/faults/five_volt_rules.yaml"},
+          "expect": {"exit": 1, "rule_ids": ["logic_supply", "pulse_level"], "pass_count": 1}
+        },
+        {
+          "id": "five-volt-signoff",
+          "command": "signoff",
+          "inputs": {"rules": "pulse_link/faults/five_volt_rules.yaml"},
+          "expect": {"exit": 1, "rule_ids": ["logic_supply", "pulse_level"], "verdict": "NO_GO"}
+        },
+        {
+          "id": "stale-pcb",
+          "command": "signoff",
+          "inputs": {"pcb": "pulse_link/faults/stale_pcb.json"},
+          "expect": {"exit": 1, "rule_ids": ["consistency_pcb_pad_net"], "verdict": "NO_GO"}
+        },
+        {
+          "id": "missing-pcb-drc",
+          "command": "signoff",
+          "inputs": {"pcb_drc": null},
+          "expect": {"exit": 0, "rule_ids": ["signoff_missing_evidence"], "verdict": "CONDITIONAL_GO"}
+        }
+      ]
+    }
+  ]
+}
