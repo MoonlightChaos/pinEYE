@@ -1,71 +1,69 @@
 ---
 name: pineye-schematic-guard
-description: 调用「全视之眼 (PinEye)」CLI，为嘉立创 EDA 专业版工程生成原理图连接与 BOM 校验规则、执行只读确定性复核并解读报告，或在布局后探索受 PinMux 约束的引脚优化建议。
+description: 使用 PinEye 为嘉立创 EDA / EasyEDA 专业版工程生成规则草稿，复核原理图、BOM 与 PCB，检查电源域及 IO 电平，比较快照与评估受约束的引脚交换。
 ---
 
-# PinEye（全视之眼）Agent Skill
+# PinEye 工程复核 · 0.4.0
 
-当硬件工程师请求你完成以下任务时，按本流程调用本地 `pineye` CLI 工具：
-- 发板前 / SMT 下单前核对原理图跨芯片接线（如 UART TX/RX、SPI、I2C、使能信号等）；
-- 核对换料、替代料或 BOM 中的型号（MPN / 立创编号）与封装是否误选；
-- 布局完成后探索是否存在可减少飞线交叉（打结）或换层风险的引脚调整空间。
+当用户要确认板级连接、核对贴装与下单物料、评估投板条件或审查一次改版时，使用本地 `pineye` CLI。报告引用实际输出中的位号、物理脚号、预期与实际值；签核时同时给出结论、缺失的证据和仍待人工确认的事项。使用 Python 3.10 或更新版本，在仓库根目录运行 `python -m pip install .` 即可安装。
 
----
+## 选择数据源
 
-## 强制安全约束
+| 手头数据 | 调用方式 |
+| --- | --- |
+| 工程归档或目录 | 用 `--project PATH` 指定 `.epro2` 归档或受支持的 `.eprj3` 工程。PinEye 在临时副本中采集并核对源工程指纹。 |
+| 当前桌面工程 | 用 `pineye sessions` 查看会话；一个活动工程可用 `--live`，多个会话用 `--session ID` 指定。读取操作可能切换标签页。 |
+| 已导出的单板快照 | 用 `--snapshot DIR` 读取标准文件；若有 `pineye.snapshot.json`，自动校验其中的 SHA-256。旧快照能继续用于复核，其批次需由使用者核对。 |
+| 独立导出文件 | 严格规则检查需要 `--netlist FILE --bom FILE`。仅有原理图和 PCB 的两份 `.enet` 时运行 `pineye check-enet --netlist SCH.enet --pcb-netlist PCB.enet`，核对位号、封装和物理脚网络。 |
 
-1. **绝不修改原工程**：运行 `pineye export` 或 `pineye run` 时，CLI 内部会自动复制副本并校验原工程 SHA-256；严禁直接编辑用户的 `.epro2` / `.eprj3` 源文件。
-2. **禁止用大模型目测代替确定性检查**：所有最终“通过/失败”结论、位号、引脚与料号定位必须来自 `pineye check` 或 `pineye run` 的实际执行结果与退出码。
-3. **布局后优化仅作只读建议**：运行 `pineye optimize-pins` 前，必须确保只有固件可调整的普通 GPIO 或明确支持的复用引脚列在 `pinmux_constraints` 中；电源、地、复位、晶振脚绝不允许加入可交换列表。
+每次选择一个来源。布局和完整投板签核按单板进行。需保留本次签核证据时，从同一次采集导出网表、BOM、布局及两端 DRC。
 
----
-
-## 标准操作流程
-
-### 1. 若工程已导出网表与 BOM（离线最快路径）
 ```bash
-pineye check \
-  --netlist <netlist.json> \
-  --bom <bom.csv> \
-  --rules <project.pineye.yaml> \
-  --report <report.md>
+pineye export --project Board.epro2 --out-dir snapshot --include-drc
+pineye verify-snapshot snapshot
 ```
-- 退出码 `0`：全部通过；
-- 退出码 `1`：存在断言失败，读取 `<report.md>` 的“异常与失败明细”向用户汇报「规则名 → 位号 → 引脚 → 预期 vs 实际 → 修改建议」；
-- 退出码 `2`：规则格式错误或输入缺失，检查报错提示并修正参数。
 
-### 2. 若用户正在嘉立创 EDA 窗口中打开工程（最推荐）
-1. 先运行 `pineye sessions` 确认当前活动的 EDA 窗口（若仅有一个活动窗口可直接用 `--live`，多个窗口时指定 `--session <sessionId>`）。
-2. 若尚未建立规则，先只读导出一次用于生成规则草稿：
-   ```bash
-   pineye export --live --out-dir <tmp_dir>
-   ```
-3. 一键复核或探索布局优化（不会关闭或修改用户当前编辑窗口）：
-   ```bash
-   pineye run --live --rules <project.pineye.yaml> --report <report.md>
-   pineye optimize-pins --live --rules <project.pineye.yaml> --report <opt_report.md>
-   ```
+## 建立和检查设计规则
 
-### 3. 若用户提供 `.epro2` 工程归档路径
-1. 若用户尚未编写 `.pineye.yaml` 规则：
-   - 先运行 `pineye export --project <path> --out-dir <tmp_dir>` 只读导出 `netlist.json` 与 `bom.csv`；
-   - 读取导出文件识别核心芯片与用户关心的连接/料号，生成一份规则草稿并**请用户确认**后保存为项目规则文件。
-2. 运行一键复核：
-   ```bash
-   pineye run --project <path> --rules <project.pineye.yaml> --report <report.md>
-   ```
+以确认过的设计版本生成 YAML 草稿。以下示例从公开 CUBE 快照提取串口网络和 U14 的物料约束，输出到新文件；可重复指定 `--net` 和 `--part`。省略两项会从可识别的跨器件网络及 BOM 生成候选规则。采集到的当前接线可能本就有误，应用草稿前应对照设计意图核对。
 
-### 4. 离线分步探索引脚连接优化（V2）
 ```bash
-pineye export --project <path> --out-dir <tmp_dir> --include-pcb
-pineye optimize-pins \
-  --netlist <tmp_dir>/netlist.json \
-  --pcb <tmp_dir>/pcb_layout.json \
-  --rules <project.pineye.yaml> \
-  --report <opt_report.md>
+pineye draft-rules --snapshot examples/cube/baseline --net ESP_RXD --net ESP_TXD --part U14 --out cube-draft.yaml
+pineye validate-rules --rules cube-draft.yaml
+pineye coverage --snapshot examples/cube/baseline --rules cube-draft.yaml
+pineye check --snapshot examples/cube/baseline --rules rules/cube.pineye.yaml
 ```
-向用户汇报优化前后的交叉数、跨层对数与飞线总长对比，并提醒：**如采纳交换建议，需同步修改原理图连线与固件 PinMux/GPIO 定义。**
 
-### 5. 四阶段评分、成本优化与本地 MCP 工具
-- 四阶段 CLI 子命令：`review-schematic`、`review-placement`、`signoff`、`optimize-cost`，以及 `ignore --ignores-file <path> --key <finding_key>`（仅黄灯可忽略，红灯不可忽略）。
-- 若以 MCP Server 模式连接（`pineye mcp`），可直接调用 `review_schematic`、`review_placement`、`pre_fab_signoff`、`optimize_bom_cost` 与 `ignore_warning`。
+- 规则支持端点连接、经串联器件的连接、网络隔离、贴装状态、封装和成对料号白名单。链路中的串联器件标记 DNP 时，应检查实际贴装路径。
+- `power_domains` 和 `io_levels` 依赖人工声明的供电网络、电压范围、驱动电平与输入阈值。实际工程应从器件资料填写；可参照 [Pulse Link 规则](examples/pulse_link/rules.yaml) 的字段结构。
+- `coverage` 显示显式规则涉及的引脚、网络和 BOM 位号，以及尚未覆盖的接口网络。`check` 返回 0 表示已声明的断言全部通过，1 表示断言失败，2 表示输入或运行错误。
+- 从 EDA 直接执行严格规则可用 `pineye run --project Board.epro2 --rules board.yaml` 或 `pineye run --live --rules board.yaml`。
+
+## 评审、签核和版本比较
+
+```bash
+pineye review-schematic --snapshot snapshot --rules board.yaml
+pineye review-placement --snapshot snapshot --rules board.yaml
+pineye optimize-cost --snapshot snapshot
+pineye signoff --snapshot snapshot --rules board.yaml --require-go --json
+pineye diff --before snapshot-v1 --after snapshot-v2 --fail-on-change
+```
+
+- `review-schematic`、`review-placement` 提供阶段性评分和异常。`optimize-cost` 展示基础库、扩展库和相同参数物料分散的线索；定价和替代料适用性仍需核实。
+- `signoff` 汇总原理图、BOM、PCB、详细 DRC 和规则。也可一步运行 `pineye signoff --project Board.epro2 --include-drc --rules board.yaml`，或改用 `--live --include-drc`。报告中查看 `evidence`、`findings`、`coverage` 和 `verdict`。
+- 默认签核在无红灯时可返回 0，黄灯对应 `CONDITIONAL_GO`。CI 要求绿灯时用 `--require-go`，任何非 `GO` 结果都返回 1。只有标记 `ignorable` 的黄灯支持人工确认，缺少证据时应补齐后重跑。
+- `diff` 比较改网、端点、封装、料号、贴装状态及双方均有布局时的焊盘网络。默认打印差异；使用 `--fail-on-change` 时检出变化返回 1。报告用于定位改版内容，电气正确性由该版本的规则与签核结果判断。
+
+## 布局后引脚优化
+
+```bash
+pineye optimize-pins --snapshot examples/cube/baseline --rules rules/cube.pineye.yaml
+```
+
+只将已由芯片复用表和固件确认的可交换 GPIO 加入 `pinmux_constraints`。程序保留显式规则锁定的端点，排除识别到的电源、地、专用复位及晶振脚。CUBE 的 U1 Port E 组保留 `ESP_EN` 在 U1.1，建议互换 U1.2 和 U1.4，飞线交叉由 46 减至 43，欧氏飞线总长由 7475.02 减至 7471.55 mil。这些数值是布局几何估计。采纳建议应同步调整原理图、PCB 和固件，重新运行规则复核与 DRC。
+
+## EDA 面板、Bridge 和 MCP
+
+- 安装 [0.4.0 扩展包](extension/dist/pineye-assistant_v0.4.0.eext)，运行 `pineye serve` 后从 EDA 菜单打开 PinEye 工作台。异常行可定位到原理图器件或 PCB 焊盘。草稿可预览、复制、载入编辑框；手动保存后才更新当前工程规则。
+- 面板没有 Bridge 时，可对未配置自定义规则的工程预览基础原理图检查和 BOM 成本。布局复核、完整签核及草稿生成需要 Bridge；AI 配置可选。
+- 用 `pineye mcp` 启动标准输入输出服务。可调用 `review_schematic`、`review_placement`、`pre_fab_signoff`、`optimize_bom_cost`、`ignore_warning`。签核可用 `{"snapshot":"/path/to/snapshot","rules":"/path/to/board.yaml"}`，或 `{"project":"/path/to/Board.epro2","include_drc":true}`；活动窗口使用 `{"live":true,"include_drc":true}`。判断投板条件时读取工具响应中的 `verdict` 和 `evidence`。

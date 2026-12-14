@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="284" viewBox="0 0 1040 284" role="img" aria-labelledby="title description">
+  <title id="title">PinEye · CUBE 串口焊盘换网测试</title>
+  <desc id="description">在 PCB 副本上对调 U14.11、U14.12 的网络。原理图不变，三方核对检出两项错误，签核为 NO_GO。</desc>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.1" fill="#1e3e49"/>
+    </pattern>
+    <g id="pad">
+      <circle r="9" fill="#0d212d" stroke="currentColor" stroke-width="3"/>
+      <circle r="3" fill="currentColor"/>
+    </g>
+  </defs>
+  <rect width="1040" height="284" rx="16" fill="#0d212d"/>
+  <rect width="1040" height="284" rx="16" fill="url(#grid)"/>
+  <g font-family="DejaVu Sans Mono, monospace">
+    <rect x="30" y="24" width="11" height="11" rx="2" fill="#64ecd1"/>
+    <text x="53" y="36" font-weight="bold" font-size="17" letter-spacing="2" fill="#b2dedf">PINEYE    /    CUBE       +       UART</text>
+    <rect x="783" y="15" width="226" height="34" rx="7" fill="#422b37"/>
+    <text x="896" y="38" text-anchor="middle" font-size="18" font-weight="bold" fill="#ff9c91">NO_GO · 2 ERRORS</text>
+    <path d="M31 64H1009M520 84V255" stroke="#32505c" stroke-width="1.5"/>
+    <g fill="#adc6ce" font-size="17" letter-spacing="1">
+      <text x="32" y="102">SCHEMATIC  /  EXPECTED</text>
+      <text x="552" y="102">PCB  /  INJECTED SWAP</text>
+    </g>
+    <g font-size="20" font-weight="bold">
+      <g fill="#64ecd1" color="#64ecd1">
+        <text x="32" y="164">ESP_RXD</text><use href="#pad" x="152" y="157"/>
+        <use href="#pad" x="357" y="157"/>
+        <text x="552" y="164">ESP_RXD</text><use href="#pad" x="672" y="157"/>
+        <use href="#pad" x="877" y="227"/>
+      </g>
+      <g fill="#80bbff" color="#80bbff">
+        <text x="32" y="234">ESP_TXD</text><use href="#pad" x="152" y="227"/>
+        <use href="#pad" x="357" y="227"/>
+        <text x="552" y="234">ESP_TXD</text><use href="#pad" x="672" y="227"/>
+        <use href="#pad" x="877" y="157"/>
+      </g>
+      <g fill="none" stroke-width="4" stroke-linejoin="round">
+        <path d="M161 157H348M681 157H740L810 227H868" stroke="#64ecd1"/>
+        <path d="M681 227H740L810 157H868" stroke="#0d212d" stroke-width="14"/>
+        <path d="M161 227H348M681 227H740L810 157H868" stroke="#80bbff"/>
+      </g>
+      <g fill="#ecf4f7">
+        <text x="385" y="164">U14.11</text>
+        <text x="385" y="234">U14.12</text>
+      </g>
+      <g fill="#ff9c91">
+        <text x="905" y="164">U14.11</text>
+        <text x="905" y="234">U14.12</text>
+      </g>
+    </g>
+  </g>
+</svg>

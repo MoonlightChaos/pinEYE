@@ -1,67 +1,66 @@
-# 全视之眼（PinEye）验收说明
+# PinEye 0.4.0 验收说明
 
-本文档说明如何基于真实工程 **CUBE（CH32V307 + ESP8266 开源桌面信息屏）** 复现全套功能、四阶段评审、扩展包与只读安全性验收。
+从仓库根目录执行以下命令。公开输入包括真实 CUBE（CH32 桌面信息屏）的导出数据和原创 Pulse Link 离线样例。Pulse Link 的器件、电气参数和 DRC 列表用于回归测试。实机签核另需安装支持扩展 API 的嘉立创 EDA 专业版并提供本地工程。 [CUBE 规则](rules/cube.pineye.yaml) · [Pulse Link 样例](examples/pulse_link/README.md)
 
----
+## 离线复现
 
-## 一、 验收标准
-
-1. **正确基线通过**：在未篡改的 CUBE 导出数据与规则 [rules/cube.pineye.yaml](./rules/cube.pineye.yaml) 上执行检查，返回退出码 `0`，报告总体状态为 `PASS`，且连续运行两次输出的 Markdown 报告**字节级完全一致**。
-2. **案例 A「串口接反」检出失败**：在测试副本中将 `U14 (ESP-WROOM-02D-N4)` 的 `11 (RXD)` 与 `12 (TXD)` 网络对调，工具返回退出码 `1`，报告精准点名 `U1 -> U14` 及对应引脚 `97 (PE0) -> 11 (RXD)`、`98 (PE1) -> 12 (TXD)`，给出预期网络与实际网络。
-3. **案例 B「同封装错料」检出失败**：在测试副本中保持 `U14` 封装 `WIFIM-SMD_19P-L18.0-W20.0-P1.50` 不变，将料号替换为非白名单型号 `ESP-WROOM-02U-N4`（`C700000`），工具返回退出码 `1`，报告精准点名位号 `U14` 及实际错误料号。
-4. **原工程零改动与直连安全**：使用 `--live-eda` 接入真实 `.epro2` 工程导出时，运行前后原工程 SHA-256 指纹完全一致；使用 `--live` 直连活动窗口时不会关闭或改动用户窗口。
-5. **四阶段评审、MCP 与扩展包验证**：
-   - `review-schematic` / `review-placement` / `signoff` / `optimize-cost` 正常输出评分与红黄绿灯，黄灯确认忽略后分数与状态同步刷新（红灯不可忽略）；
-   - `pineye mcp` STDIO JSON-RPC 正常响应 5 个工具；
-   - [pineye-assistant_v0.3.3.eext](./extension/dist/pineye-assistant_v0.3.3.eext) 压缩包清单 MD5 与脚本语法校验通过。
-6. **全量单元测试全通过**：13 个测试模块共 56 个单元测试用例全部通过。
-
----
-
-## 二、 一键复现命令
-
-### 1. 运行全部单元测试（56 个用例）
+在 Python 3.10 或更新版本的虚拟环境中安装本仓库。Node.js 用于面板回归。
 
 ```bash
-PYTHONPATH=src:. python3 -m unittest discover -s tests -v
-node tests/panel_project_state.cjs
+python -m pip install .
+python -m unittest discover -s tests -t . -v
+node --test tests/panel*.cjs
+python scripts/run_acceptance.py
+python scripts/run_regression.py
 ```
 
-### 2. 运行自动化验收脚本（离线快照模式，无需安装 EDA 客户端）
+`run_acceptance.py` 检查 CUBE 基线、重复运行的报告字节一致性，并在临时副本中注入两类故障。`run_regression.py` 按清单核对退出码、命中规则及签核结论；收录其他板时可用 `--manifest PATH` 指定新的清单。 [公开回归清单](examples/regression.json)
 
-```bash
-python3 scripts/run_acceptance.py
-```
-
-### 3. 运行实机 EDA 验收（需要本机已安装嘉立创 EDA 专业版 `lceda-pro`）
-
-```bash
-python3 scripts/run_acceptance.py \
-  --live-eda "/path/to/ProPrj_CUBE.epro2" \
-  --report-dir /tmp/pineye_acceptance_reports
-```
-
----
-
-## 三、 实测验收输出示例
-
-### 0.3.3 单板实机签核
-
-使用本机嘉立创 EDA 专业版对 CUBE 的 `.epro2` 副本运行 `export --include-drc`，并将同次导出的五份文件交给安装后的 `pineye signoff`。PCB DRC 返回 `passed`，违规数和执行失败数均为 0。综合签核为 **80/100，CONDITIONAL_GO**，0 项红灯，4 项黄灯。
-
-| 待复核项 | 投板前应核对的内容 |
+| 场景 | 预期观测 |
 | --- | --- |
-| 原理图 DRC 规则 `ATTRMATCHCODE` | 在 EDA 中查看 U1、U5、U12 对应的告警详情。 |
-| U10 第 6 脚 `nRESET` 悬空 | 对照芯片数据手册和设计意图确认复位电平。 |
-| CON1、LCD1 各缺采购料号 | 两个位号的原厂型号和立创编号均为空，分别确认采购或手装安排。 |
+| CUBE 原版网表和 BOM | 严格检查为 `PASS`，重复运行两次输出相同。 |
+| CUBE 的 U14 串口脚 11、12 对调 | 退出 1，报告指出 U1.97 → U14.11 和 U1.98 → U14.12 的预期及实际网络。 |
+| CUBE 的 U14 保持原封装，料号改成 ESP-WROOM-02U-N4 / C700000 | 退出 1，BOM 白名单报告列出错误料号和位号。 |
+| Pulse Link，3.3 V 逻辑域，齐备的样例证据 | 严格检查通过，签核为 `GO`。 |
+| Pulse Link，声明电源改为 5 V | `logic_supply`、`pulse_level` 报告供电及输入限制越界，签核为 `NO_GO`。 |
+| Pulse Link，旧 PCB 将 U2.2 接到 GND | 三方核对检出 `consistency_pcb_pad_net`，签核为 `NO_GO`。 |
+| Pulse Link，仅缺 PCB DRC | 签核为 `CONDITIONAL_GO`，缺少证据的黄灯需补采集才能解除。 |
 
-面板另用两个模拟 EDA 工程验证规则和黄灯记录隔离。本机 Bridge 的四个评审接口均可调用，MCP 的标准输入输出接口可列出 5 个工具。
+CUBE 的基线及两份故障注入报告分别展示了位号、引脚与实际值。 [基线](examples/cube/acceptance_reports/baseline_pass.md) · [串口接反](examples/cube/acceptance_reports/case_a_uart_swapped_fail.md) · [同封装错料](examples/cube/acceptance_reports/case_b_wrong_mpn_fail.md)
 
-### CUBE 基线及故障注入报告
+## 布局与规则覆盖
 
-已在真实 CUBE 工程上实测通过，生成的验收报告样本保存在：
+```bash
+pineye optimize-pins --snapshot examples/cube/baseline --rules rules/cube.pineye.yaml
+pineye coverage --snapshot examples/cube/baseline --rules rules/cube.pineye.yaml
+pineye signoff --snapshot examples/pulse_link/baseline --rules examples/pulse_link/rules.yaml --require-go --json
+```
 
-- 基线通过报告：[examples/cube/acceptance_reports/baseline_pass.md](./examples/cube/acceptance_reports/baseline_pass.md)
-- 案例 A 串口接反失败报告：[examples/cube/acceptance_reports/case_a_uart_swapped_fail.md](./examples/cube/acceptance_reports/case_a_uart_swapped_fail.md)
-- 案例 B 同封装错料失败报告：[examples/cube/acceptance_reports/case_b_wrong_mpn_fail.md](./examples/cube/acceptance_reports/case_b_wrong_mpn_fail.md)
-- V2 布局后引脚优化探索报告：[examples/cube/pin_optimization_report.md](./examples/cube/pin_optimization_report.md)（实测 `U1` Port E 引脚组飞线交叉由 `46` 降至 `40`）
+CUBE 0.4.0 的 U1 Port E 组应保留 `ESP_EN` 在 U1.1，仅建议互换 U1.2、U1.4。飞线交叉估计从 **46 降至 43**，欧氏飞线总长从 **7475.02 降至 7471.55 mil**，跨层焊盘对保持 0。回归还会将建议应用到网表副本并重跑原规则。此处测量的是布局后焊盘之间的几何关系，实际布线长度需在 EDA 完成布线后验证。
+
+`coverage` 各项给出已受显式规则保护的数量与总数。检查未覆盖的接口网络时，可先生成草稿，用已确认的设计意图校订后再应用。草稿示例会创建新文件。
+
+```bash
+pineye draft-rules --snapshot examples/cube/baseline --net ESP_RXD --part U14 --out cube-review-draft.yaml
+pineye validate-rules --rules cube-review-draft.yaml
+```
+
+## 实机单板与快照完整性
+
+```bash
+python scripts/run_acceptance.py --live-eda "/path/to/CUBE.epro2" --report-dir /tmp/pineye-acceptance
+pineye export --project "/path/to/CUBE.epro2" --include-drc --out-dir snapshot-cube
+pineye verify-snapshot snapshot-cube
+pineye signoff --snapshot snapshot-cube --rules rules/cube.pineye.yaml --json
+```
+
+- 导出使用工程副本并检查源工程指纹。清单 `pineye.snapshot.json` 记录网表、BOM、布局及两端 DRC 的 SHA-256。可复制整份快照到临时目录，改动副本中的 `bom.csv` 后再次运行 `verify-snapshot`，应返回 2 并点名文件。原有无清单快照仍能作为离线输入，其来源由使用者核对。
+- 直接签核可用 `pineye signoff --project "/path/to/CUBE.epro2" --include-drc --rules rules/cube.pineye.yaml`。直连活动窗口时先用 `pineye sessions`，再以 `--session ID` 指定工程；客户端可能打开或切换标签页。
+- CUBE 的实机副本在 0.4.0 取得 **80/100，CONDITIONAL_GO**，共 4 项未确认黄灯，与 0.3.3 记录一致。分别为 U10 第 6 脚 nRESET 悬空，原理图 DRC 的 ATTRMATCHCODE 涉及 U1、U5、U12，以及 CON1、LCD1 缺采购料号。该结果对应这份工程与随附规则；换版后应重新采集。
+- 需要绿灯才放行的 CI 用 `signoff --require-go`。默认签核无红灯时可返回 0，测试还应断言报告中的 `verdict`。改版审查可使用 `pineye diff --before snapshot-v1 --after snapshot-v2 --fail-on-change`，出现变化时返回 1。
+
+## 扩展与 MCP 验收
+
+1. 导入 [PinEye 0.4.0 扩展包](extension/dist/pineye-assistant_v0.4.0.eext)，启动 `pineye serve`。运行投板前确认，查看三方核对结果、规则覆盖及具体异常。打开一项有位号的异常，确认 EDA 选中对应器件、引脚或焊盘并缩放。嘉立创 EDA 4.1.126 实测在 CUBE 副本选中原理图 U1.1 与 PCB U5.6；客户端无法选择子图元时，面板提示核对器件。
+2. 点击「从当前设计生成规则草稿」，验证预览、复制和载入配置。已有编辑内容需要确认替换，点击「保存配置」后才启用工程规则。面板回归还会切换两个工程，验证旧报告定位、规则和忽略记录的隔离。
+3. 使用 MCP 客户端以 `pineye mcp` 启动标准输入输出服务，并用 `tools/list` 查看工具。对公开样例调用 `pre_fab_signoff`，参数采用绝对路径 `snapshot` 和 `rules`，结果应与相同输入的 CLI 一致。对真实单板使用 `project` 或 `live` 并设置 `include_drc: true`，查看报告的 `evidence` 与 `verdict`。
