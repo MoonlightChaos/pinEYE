@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import os
-import urllib.error
+from http.client import HTTPException
+from urllib.parse import urlsplit
 import urllib.request
 from dataclasses import dataclass
 
@@ -19,6 +20,8 @@ class AIConfig:
 
     @classmethod
     def from_env_or_dict(cls, raw: dict | None = None) -> AIConfig:
+        if raw is not None and not isinstance(raw, dict):
+            return cls()
         raw = raw or {}
         # 面板自带凭据时才使用面板端点，服务端凭据始终跟随服务端配置。
         api_key = str(raw.get("api_key") or raw.get("apiKey") or "").strip()
@@ -52,21 +55,29 @@ def request_ai_advice(system_prompt: str, user_prompt: str, config: AIConfig, ti
             {"role": "user", "content": user_prompt},
         ],
     }
-    req = urllib.request.Request(
-        endpoint,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {config.api_key}",
-        },
-        method="POST",
-    )
     try:
+        url = urlsplit(endpoint)
+        if url.scheme not in {"http", "https"} or not url.hostname:
+            raise ValueError("模型地址必须包含 HTTP(S) 协议和主机名")
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {config.api_key}",
+            },
+            method="POST",
+        )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = json.loads(resp.read().decode("utf-8"))
-        choices = body.get("choices") or []
-        if not choices:
-            return ""
-        return str((choices[0].get("message") or {}).get("content") or "").strip()
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
-        return f"[AI 增强调用失败，已保留确定性检查结果] {exc}"
+        choices = body.get("choices") if isinstance(body, dict) else None
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ValueError("缺少模型候选结果")
+        message = choices[0].get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("缺少可读的模型回复")
+        return content.strip()
+    except (OSError, HTTPException, ValueError, OverflowError) as exc:
+        # 避免把带凭据的请求头、URL 或响应内容带入报告。
+        return f"[AI 增强调用失败，已保留确定性检查结果] {type(exc).__name__}，请检查模型地址、连接和回复格式。"
