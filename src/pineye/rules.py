@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +108,34 @@ class PinMuxGroup:
 
 
 @dataclass(frozen=True)
+class SupplyPin:
+    endpoint: PinEndpointSpec
+    min_v: float
+    max_v: float
+
+
+@dataclass(frozen=True)
+class PowerDomain:
+    id: str
+    net: str
+    voltage: float
+    pins: list[SupplyPin]
+
+
+@dataclass(frozen=True)
+class IOLevelRule:
+    id: str
+    source: PinEndpointSpec
+    target: PinEndpointSpec
+    domain: str
+    max_input_v: float | None
+    voh_min: float | None
+    vih_min: float | None
+    vol_max: float | None
+    vil_max: float | None
+
+
+@dataclass(frozen=True)
 class PinEyeRuleSet:
     """完整的 PinEye 项目规则集。"""
 
@@ -116,6 +145,26 @@ class PinEyeRuleSet:
     isolated_nets: list[IsolatedNetRule] = field(default_factory=list)
     bom_rules: list[BomRule] = field(default_factory=list)
     pinmux_constraints: list[PinMuxGroup] = field(default_factory=list)
+    power_domains: list[PowerDomain] = field(default_factory=list)
+    io_levels: list[IOLevelRule] = field(default_factory=list)
+
+    def endpoints(self):
+        """所有被显式设计约束引用的引脚，供规则覆盖率及优化器使用。"""
+        for rule in self.connections:
+            yield rule.id, rule.source
+            yield rule.id, rule.target
+            for via in rule.via:
+                yield rule.id, PinEndpointSpec(via.designator, via.in_pin)
+                yield rule.id, PinEndpointSpec(via.designator, via.out_pin)
+        for rule in self.isolated_nets:
+            for endpoint in rule.endpoints:
+                yield rule.id, endpoint
+        for domain in self.power_domains:
+            for pin in domain.pins:
+                yield domain.id, pin.endpoint
+        for rule in self.io_levels:
+            yield rule.id, rule.source
+            yield rule.id, rule.target
 
 
 def _check_keys(obj: dict, allowed: str, ctx: str) -> None:
@@ -135,7 +184,7 @@ def _opt_str(obj: dict[str, Any], key: str) -> str:
     val = obj.get(key)
     if val is None:
         return ""
-    if not isinstance(val, (str, int)):
+    if type(val) not in (str, int):
         raise RuleSchemaError(f"字段 '{key}' 必须为字符串或整数")
     return str(val).strip()
 
@@ -144,7 +193,7 @@ def _opt_str_list(obj: dict[str, Any], key: str, ctx: str) -> list[str]:
     val = obj.get(key)
     if val is None:
         return []
-    if not isinstance(val, list) or not all(isinstance(x, (str, int)) and str(x).strip() for x in val):
+    if not isinstance(val, list) or not all(type(x) in (str, int) and str(x).strip() for x in val):
         raise RuleSchemaError(f"{ctx} 中的 '{key}' 必须是非空字符串列表")
     return [str(x).strip() for x in val]
 
@@ -199,6 +248,78 @@ def _parse_via(raw_list: Any, ctx: str) -> list[ViaHopSpec]:
     return hops
 
 
+def _voltage(row: dict, key: str, ctx: str) -> float:
+    value = row.get(key)
+    if type(value) not in (int, float) or abs(value) > 1e6 or not math.isfinite(value):
+        raise RuleSchemaError(f"{ctx}.{key} 必须为有限的伏特数值")
+    return float(value)
+
+
+def _electrical_rows(data: dict, section: str, fields: str):
+    rows = data.get(section, [])
+    if not isinstance(rows, list):
+        raise RuleSchemaError(f"{section} 必须为列表")
+    for index, row in enumerate(rows):
+        ctx = f"{section}[{index}]"
+        if not isinstance(row, dict):
+            raise RuleSchemaError(f"{ctx} 必须为对象")
+        _check_keys(row, fields, ctx)
+        yield row, ctx
+
+
+def _parse_electrical(data: dict, existing_ids: set[str]) -> tuple[list[PowerDomain], list[IOLevelRule]]:
+    ids = set(existing_ids)
+    domains = {}
+    supply_endpoints = set()
+    for row, ctx in _electrical_rows(data, "power_domains", "id net voltage pins"):
+        name = _req_str(row, "id", ctx)
+        net = _req_str(row, "net", ctx)
+        if name in ids or any(d.net == net for d in domains.values()):
+            raise RuleSchemaError(f"{ctx} 重复声明规则 ID 或供电网络 {name} / {net}")
+        ids.add(name)
+        pins = []
+        for pin, index in _electrical_rows(row, "pins", "designator pin pin_name min_v max_v"):
+            context = f"{ctx}.{index}"
+            spec = _parse_endpoint({k: v for k, v in pin.items() if k not in ("min_v", "max_v")}, context)
+            low = _voltage(pin, "min_v", context)
+            high = _voltage(pin, "max_v", context)
+            if low > high:
+                raise RuleSchemaError(f"{context} 最小值不能超过最大值")
+            key = (spec.designator, "number" if spec.pin else "name", spec.pin or spec.pin_name)
+            if key in supply_endpoints:
+                raise RuleSchemaError(f"{context} 重复声明供电引脚 {spec.designator}.{key[2]}")
+            supply_endpoints.add(key)
+            pins.append(SupplyPin(spec, low, high))
+        if not pins:
+            raise RuleSchemaError(f"{ctx} 需要至少一个供电引脚及其工作范围")
+        domains[name] = PowerDomain(name, net, _voltage(row, "voltage", ctx), pins)
+
+    levels = []
+    fields = "id from to domain max_input_v voh_min vih_min vol_max vil_max"
+    for row, ctx in _electrical_rows(data, "io_levels", fields):
+        name = _req_str(row, "id", ctx)
+        if name in ids:
+            raise RuleSchemaError(f"{ctx} 重复声明规则 ID {name}")
+        ids.add(name)
+        domain = _req_str(row, "domain", ctx)
+        if domain not in domains:
+            raise RuleSchemaError(f"{ctx} 未声明驱动电源域 {domain}")
+        source = _parse_endpoint(row.get("from"), f"{ctx}.from")
+        target = _parse_endpoint(row.get("to"), f"{ctx}.to")
+        if not any(pin.endpoint.designator == source.designator for pin in domains[domain].pins):
+            raise RuleSchemaError(f"{ctx} 驱动器件未列入电源域 {domain}")
+        for left, right in (("voh_min", "vih_min"), ("vol_max", "vil_max")):
+            if (left in row) != (right in row):
+                raise RuleSchemaError(f"{ctx} 需要同时提供 {left} 与 {right}")
+        limits = {key: _voltage(row, key, ctx) if key in row else None
+                  for key in ("max_input_v", "voh_min", "vih_min", "vol_max", "vil_max")}
+        for high, low in (("vih_min", "vil_max"), ("voh_min", "vol_max")):
+            if limits[high] is not None and limits[low] is not None and limits[high] <= limits[low]:
+                raise RuleSchemaError(f"{ctx}.{high} 须高于 {low}，请核对逻辑高低阈值")
+        levels.append(IOLevelRule(name, source, target, domain, **limits))
+    return list(domains.values()), levels
+
+
 def load_rules(path: str | Path) -> PinEyeRuleSet:
     """读取并校验 PinEye YAML 规则文件。"""
     rule_path = Path(path)
@@ -213,7 +334,7 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
     if not isinstance(data, dict):
         raise RuleSchemaError("规则文件顶层必须为 YAML 对象")
 
-    _check_keys(data, "version project connections isolated_nets bom_rules pinmux_constraints", "规则顶层")
+    _check_keys(data, "version project connections isolated_nets bom_rules pinmux_constraints power_domains io_levels", "规则顶层")
     version = data.get("version")
     if type(version) is not int or version != 1:
         raise RuleSchemaError(f"不支持的规则版本 version={version!r}，当前仅支持 version: 1")
@@ -359,7 +480,9 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
             )
         )
 
-    if not (connections or isolated_nets or bom_rules or pinmux_constraints):
+    existing_ids = {rule.id for group in (connections, isolated_nets, bom_rules, pinmux_constraints) for rule in group}
+    power_domains, io_levels = _parse_electrical(data, existing_ids)
+    if not (connections or isolated_nets or bom_rules or pinmux_constraints or power_domains):
         raise RuleSchemaError("规则文件没有任何检查或优化约束")
     return PinEyeRuleSet(
         version=version,
@@ -368,4 +491,6 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
         isolated_nets=isolated_nets,
         bom_rules=bom_rules,
         pinmux_constraints=pinmux_constraints,
+        power_domains=power_domains,
+        io_levels=io_levels,
     )

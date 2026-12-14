@@ -97,3 +97,18 @@ class TestCircuitReview(unittest.TestCase):
         self.assertEqual(analyze_bom_cost(net, changed).unknown_class_lines, 1)
         net.components["C2"] = replace(net.components["C2"], jlcpcb_part_class="Extended Part")
         self.assertEqual(analyze_bom_cost(net, bom).unknown_class_lines, 1)
+
+    def test_spi_panel_clock_is_not_a_shared_i2c_bus(self):
+        pins = [("SDA", "SDA"), ("SCL", "SCL"), ("CS", "SELECT"), ("DC", "COMMAND")]
+        net = circuit({"U1": pins, "U2": pins})
+        net.components["U1"] = replace(net.components["U1"], description="SPI TFT")
+        self.assertFalse(run_schematic_heuristics(net, {}))
+        net.components["U1"] = replace(net.components["U1"], description="I2C TFT")
+        self.assertEqual(len(run_schematic_heuristics(net, {})), 2)
+
+    def test_programmable_logic_need_not_use_fixed_peripheral_pins(self):
+        pins = [("UART_TX", "DEBUG"), ("IO_1", "CTRL_TXD")] + [("IO", "")] * 14
+        net = circuit({"U1": pins})
+        self.assertTrue(any(f.rule_id == "heuristic_unused_hw_peripheral" for f in run_schematic_heuristics(net, {})))
+        net.components["U1"] = replace(net.components["U1"], description="FPGA")
+        self.assertFalse(run_schematic_heuristics(net, {}))

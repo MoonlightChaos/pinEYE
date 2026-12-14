@@ -6,6 +6,8 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from pineye.checker import run_checks
+from pineye.consistency import review_consistency
+from pineye.intent import rule_coverage
 from pineye.heuristics import (
     ReviewFinding,
     make_finding_key,
@@ -35,7 +37,7 @@ class ScoreSummary:
 class StageReviewResult:
     """阶段评审统一返回结构（原理图确认 / 布局后中期确认 / 投板前签核）。"""
 
-    stage: Literal["schematic", "placement", "signoff"]
+    stage: Literal["schematic", "placement", "signoff", "enet"]
     project_name: str
     summary: ScoreSummary
     findings: list[ReviewFinding]
@@ -43,6 +45,8 @@ class StageReviewResult:
     verdict: SignoffVerdict | None = None
     verdict_reason: str = ""
     ai_summary: str = ""
+    coverage: dict | None = None
+    evidence: dict | None = None
 
 
 def apply_ignores_and_score(
@@ -121,6 +125,7 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
         raise ValueError("SCH DRC 需要详细检查结果数组")
     items: list[ReviewFinding] = []
     for idx, err in enumerate(sch_drc):
+        refs = []
         if isinstance(err, str):
             msg = err
             sev = "error"
@@ -128,6 +133,10 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
         elif isinstance(err, dict):
             raw_type = str(err.get("type") or err.get("errorType") or "error").lower()
             sev = "warning" if "warn" in raw_type else "error"
+            primitives = err.get("primitives")
+            if isinstance(primitives, list):
+                refs = sorted({str(item["name"]).split("(")[0].strip() for item in primitives
+                               if isinstance(item, dict) and item.get("name")})
             msg = str(err.get("message") or err.get("msg") or err.get("errorMessage") or err)
             code = str(err.get("rule") or err.get("code") or f"sch_drc_{idx}")
         else:
@@ -140,7 +149,7 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
                 stage="schematic",
                 source="drc",
                 severity=sev,
-                designator="SCH",
+                designator=", ".join(refs) or "SCH",
                 pin="-",
                 expected="通过原理图电气规则检查",
                 actual=msg,
@@ -231,6 +240,7 @@ def review_schematic(
     proj = rules.project if rules else (netlist.project_id or "SchematicProject")
     return StageReviewResult(
         stage="schematic",
+        coverage=rule_coverage(netlist, bom_entries, rules),
         project_name=proj,
         summary=summary,
         findings=findings,
@@ -245,8 +255,10 @@ def review_placement(
 ) -> StageReviewResult:
     """按钮 2：布局后中期确认（几何布局合理性 + PinMux 飞线优化评估 + 评分红绿灯）。"""
     raw = run_placement_heuristics(netlist, pcb_layout)
+    consistency = review_consistency(netlist, None, pcb_layout)
+    raw.extend(consistency)
     opt_report: PinOptimizationReport | None = None
-    if rules is not None and rules.pinmux_constraints:
+    if rules and rules.pinmux_constraints and not any(f.severity == "error" for f in consistency):
         opt_report = explore_pin_optimizations(rules, netlist, pcb_layout)
         for grp in opt_report.groups:
             if grp.improved:
@@ -276,6 +288,7 @@ def review_placement(
     proj = rules.project if rules else str(pcb_layout.get("pcbName") or "PCBProject")
     return StageReviewResult(
         stage="placement",
+        coverage=rule_coverage(netlist, None, rules),
         project_name=proj,
         summary=summary,
         findings=findings,
@@ -297,16 +310,18 @@ def pre_fab_signoff(
     if rules is not None:
         raw.extend(_convert_rule_findings(rules, netlist, bom_entries))
     raw.extend(run_schematic_heuristics(netlist, bom_entries))
-    raw.extend(_convert_sch_drc(sch_drc))
-
-    opt_report: PinOptimizationReport | None = None
-    if pcb_layout is not None:
-        raw.extend(run_placement_heuristics(netlist, pcb_layout))
-        if rules is not None and rules.pinmux_constraints:
-            opt_report = explore_pin_optimizations(rules, netlist, pcb_layout)
+    sch_findings = _convert_sch_drc(sch_drc)
+    raw.extend(sch_findings)
 
     if not bom_entries:
         raise ValueError("投板签核需要包含器件明细的 BOM")
+    opt_report: PinOptimizationReport | None = None
+    if pcb_layout is not None:
+        raw.extend(run_placement_heuristics(netlist, pcb_layout))
+    raw.extend(review_consistency(netlist, bom_entries, pcb_layout))
+    if pcb_layout and rules and rules.pinmux_constraints and not any(f.severity == "error" for f in raw):
+        opt_report = explore_pin_optimizations(rules, netlist, pcb_layout, bom_entries)
+
     for label, evidence in (("PCB 布局", pcb_layout), ("SCH DRC", sch_drc), ("PCB DRC", pcb_drc)):
         if evidence is None:
             raw.append(ReviewFinding(
@@ -317,18 +332,8 @@ def pre_fab_signoff(
                 hint="补齐本次签核数据后重新运行。", ignorable=False,
             ))
 
-    raw.extend(_convert_pcb_drc(pcb_drc))
-
-    for des in sorted(netlist.components.keys() - bom_entries.keys()):
-        if netlist.components[des].add_into_bom.lower() in ("yes", "true", "1", "是"):
-            raw.append(ReviewFinding(
-                finding_key=make_finding_key("bom_missing_designator", des, "-", "missing"),
-                rule_id="signoff_bom_missing_designator", title="下单 BOM 漏列位号",
-                stage="signoff", source="rule", severity="error", designator=des, pin="-",
-                expected="网表标记为加入 BOM 的器件应出现在下单清单",
-                actual=f"BOM 中缺少 {des}", hint="核对工程版本、导出筛选条件和同料合并行中的位号列表。",
-                ignorable=False,
-            ))
+    pcb_findings = _convert_pcb_drc(pcb_drc)
+    raw.extend(pcb_findings)
 
     # BOM 下单完整性：已加入 BOM 的器件不可缺少封装，缺少 MPN/立创编号给黄灯
     for des, bom in sorted(bom_entries.items()):
@@ -379,11 +384,16 @@ def pre_fab_signoff(
         reason = f"有 {summary.warning_count} 项黄灯，请在投板前逐项复核。"
     else:
         verdict = "GO"
-        reason = "原理图、BOM、布局及 DRC 复核均通过（绿灯），满足投板条件。"
+        reason = "已提供的规则和证据未发现未处理问题。投板前请复核覆盖范围及实际设计要求。"
 
     proj = rules.project if rules else (netlist.project_id or "Project")
     return StageReviewResult(
         stage="signoff",
+        coverage=rule_coverage(netlist, bom_entries, rules),
+        evidence={"bom": bool(bom_entries), "pcb": pcb_layout is not None,
+                  "schDrc": sch_drc is not None, "pcbDrc": pcb_drc is not None,
+                  "schDrcCount": len(sch_findings) if sch_drc is not None else None,
+                  "pcbDrcCount": len(pcb_findings) if pcb_drc is not None else None},
         project_name=proj,
         summary=summary,
         findings=findings,

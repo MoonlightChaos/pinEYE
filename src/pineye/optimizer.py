@@ -4,12 +4,70 @@ from __future__ import annotations
 
 import itertools
 import math
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 
-from pineye.models import NetlistData
+from pineye.checker import _resolve_pin, run_checks
+from pineye.models import BomEntry, NetlistData, NetPin
 from pineye.rules import PinEyeRuleSet, PinMuxGroup
 
 POWER_OR_GROUND_NETS = {"GND", "AGND", "DGND", "VSS", "3V3", "P3V3", "5V", "VDD", "VCC", "VBUS", "VBAT"}
+
+
+# 整段匹配符号功能名，避免将 LCD_RST 等普通 GPIO 信号当成芯片专用复位脚。
+SUPPLY_PIN_RE = re.compile(
+    r"(?:(?:[ADP]?GND|[ADPN]?V(?:SS|DD|CC)[A-Z]*|VIO|VBUS|VBAT|VIN|VCAP)"
+    r"(?:_?(?:\d+[VP]?\d*[AD]?|A|D|ANA|DIG|CORE|IO))?|VREF[+-]?)", re.IGNORECASE,
+)
+# 常见电源域和去耦引脚，如 VDD_USB_CAP、VDDA_ADC_3P3、GND-RF。
+# 每段限定为供电属性，使 VDD_SOC_EN、VCC_PLL_LOCK 等控制信号继续作为普通网络。
+QUALIFIED_SUPPLY_RE = re.compile(
+    r"(?:[ADPN]?V(?:DD|CC|SS)[AD]?|[ADP]?GND|VREG|VREF)"
+    r"(?:[_-](?:SOC|USB|SNVS|HIGH|LOW|ANA|DIG|ADC|DAC|PLL|VCO|RF|REF|LNA|"
+    r"CORE|IO|GPIO|SD\d*|DDR|RTC|RG|EXT|IN|OUT|CAP|DEC|\d+[VP]?\d*[AD]?))+",
+    re.IGNORECASE,
+)
+# 稳压器和开关电源的专用符号脚。此列表仅用于引脚名。
+REGULATOR_PIN_RE = re.compile(
+    r"(?:VREFDEC|LDOO|(?:LDO|REG)_OUT|DCDC_(?:GND|IN(?:_Q)?|LP|PSWITCH))", re.IGNORECASE,
+)
+RESET_PIN_RE = re.compile(r"(?:(?:N_?)?(?:RST|RESET|POR)(?:_?[NB])?|MCLR)", re.IGNORECASE)
+CRYSTAL_PIN_RE = re.compile(
+    r"(?:(?:OSC(?:32K?)?|XTAL(?:32K?)?|X)_?(?:IN|OUT|I|O)|XTAL[12]|X[IO]|"
+    r"(?:RTC|LSE|HSE)_?(?:XI|XO|IN|OUT))", re.IGNORECASE,
+)
+VOLTAGE_NET_RE = re.compile(r"[+-]?P?(?:\d+V\d+|\d+(?:\.\d+)?V)(?:_[AD]|_USB)?", re.IGNORECASE)
+
+
+def _hard_lock_reason(pin: NetPin) -> str:
+    for alias in pin.name.split("/"):
+        name = alias.strip().strip("#!~{}")
+        if SUPPLY_PIN_RE.fullmatch(name) or QUALIFIED_SUPPLY_RE.fullmatch(name) or REGULATOR_PIN_RE.fullmatch(name):
+            return f"专用电源/地引脚 {pin.name}"
+        if RESET_PIN_RE.fullmatch(name):
+            return f"复位引脚 {pin.name}"
+        if CRYSTAL_PIN_RE.fullmatch(name):
+            return f"晶振引脚 {pin.name}"
+    pin_class = re.sub(r"[ _-]", "", pin.pin_class).lower()
+    if pin_class in {"power", "powerin", "powerout", "powerinput", "poweroutput", "ground"}:
+        return f"电源引脚类型 {pin.pin_class}"
+    if (pin.net.upper() in POWER_OR_GROUND_NETS or SUPPLY_PIN_RE.fullmatch(pin.net)
+            or QUALIFIED_SUPPLY_RE.fullmatch(pin.net) or VOLTAGE_NET_RE.fullmatch(pin.net)):
+        return f"电源/地网络 {pin.net}"
+    return ""
+
+
+def _intent_locked_pins(rules: PinEyeRuleSet, netlist: NetlistData) -> dict[str, set[str]]:
+    locks = {group.designator: set() for group in rules.pinmux_constraints}
+
+    for rule_id, spec in rules.endpoints():
+        if spec.designator not in locks:
+            continue
+        pin, error = _resolve_pin(netlist, spec)
+        if pin is None:
+            raise ValueError(f"无法锁定规则 {rule_id} 的端点：{error}")
+        locks[spec.designator].add(pin.number)
+    return locks
 
 
 @dataclass(frozen=True)
@@ -173,24 +231,46 @@ def validate_pcb_layout(layout: dict) -> None:
         raise ValueError("PCB 快照没有焊盘")
 
 
-def _build_pad_index(pcb_layout: dict) -> tuple[dict[str, dict[str, dict]], dict[str, list[tuple[str, dict]]]]:
+@dataclass
+class _ComponentPadIndex:
+    pads: dict[str, dict[str, dict]]
+    duplicate_designators: set[str]
+    duplicate_numbers: dict[str, set[str]]
+    ambiguous_nets: set[str]
+
+
+def _pad_number(pad: dict) -> str:
+    value = pad.get("padNumber")
+    return str(value).strip() if value is not None else ""
+
+
+def _build_pad_index(pcb_layout: dict) -> tuple[_ComponentPadIndex, dict[str, list[tuple[str, dict]]]]:
     comp_pads: dict[str, dict[str, dict]] = {}
+    duplicate_designators: set[str] = set()
+    duplicate_numbers: dict[str, set[str]] = {}
+    ambiguous_nets: set[str] = set()
     net_pads: dict[str, list[tuple[str, dict]]] = {}
 
     for comp in pcb_layout.get("components") or []:
         des = str(comp.get("designator") or "").strip()
         if not des:
             continue
+        if des in comp_pads:
+            duplicate_designators.add(des)
         pad_map = comp_pads.setdefault(des, {})
         for pad in comp.get("pads") or []:
-            pnum = str(pad.get("padNumber") or "").strip()
+            pnum = _pad_number(pad)
             net = str(pad.get("net") or "").strip()
             if pnum:
+                if pnum in pad_map:
+                    duplicate_numbers.setdefault(des, set()).add(pnum)
+                    ambiguous_nets.update((pad_map[pnum]["net"].strip(), net))
                 pad_map[pnum] = pad
             if net:
                 net_pads.setdefault(net, []).append((des, pad))
 
-    return comp_pads, net_pads
+    ambiguous_nets.discard("")
+    return _ComponentPadIndex(comp_pads, duplicate_designators, duplicate_numbers, ambiguous_nets), net_pads
 
 
 def _nearest_external_pad(
@@ -203,7 +283,7 @@ def _nearest_external_pad(
     candidates = [
         (des, pad)
         for des, pad in net_pads.get(net, [])
-        if des != src_des
+        if des != src_des and _pad_number(pad)
     ]
     if not candidates:
         return None
@@ -212,7 +292,7 @@ def _nearest_external_pad(
         key=lambda item: (
             math.hypot(float(item[1]["x"]) - sx, float(item[1]["y"]) - sy),
             item[0],
-            str(item[1].get("padNumber") or ""),
+            _pad_number(item[1]),
         ),
     )
 
@@ -220,19 +300,53 @@ def _nearest_external_pad(
 def _optimize_single_group(
     group: PinMuxGroup,
     netlist: NetlistData,
-    comp_pads: dict[str, dict[str, dict]],
+    comp_pads: _ComponentPadIndex,
     net_pads: dict[str, list[tuple[str, dict]]],
+    intent_locked: set[str],
 ) -> GroupOptimizationResult:
     des = group.designator
-    pads_of_comp = comp_pads.get(des)
+
+    def skipped(reason: str) -> GroupOptimizationResult:
+        empty = LayoutMetrics(0, 0, 0.0, 0.0)
+        return GroupOptimizationResult(
+            group_id=group.id, designator=des, description=group.description,
+            before=empty, after=empty, improved=False, assignments=[], skipped_reason=reason,
+        )
+
+    if comp_pads.duplicate_designators:
+        labels = ", ".join(sorted(comp_pads.duplicate_designators))
+        return skipped(f"PCB 位号重复（{labels}），无法唯一识别飞线端点。")
+    pads_of_comp = comp_pads.pads.get(des)
     if not pads_of_comp:
         raise ValueError(f"PCB 中缺少器件 {des}")
     sch_comp = netlist.components.get(des)
     if sch_comp is None:
         raise ValueError(f"原理图中缺少器件 {des}")
+    group_numbers = set(group.swappable_pins)
+    measured_pads = {
+        number: pad["net"].strip() for number, pad in pads_of_comp.items()
+        if number in group_numbers or (pad["net"].strip() and pad["net"].strip() not in POWER_OR_GROUND_NETS)
+    }
+    duplicate_sources = comp_pads.duplicate_numbers.get(des, set()).intersection(measured_pads)
+    if duplicate_sources:
+        numbers = ", ".join(sorted(duplicate_sources))
+        return skipped(f"{des} 的同号多焊盘（{numbers}）无法唯一确定飞线起点。")
+    ambiguous = comp_pads.ambiguous_nets.intersection(measured_pads.values())
+    if ambiguous:
+        return skipped(f"网络 {', '.join(sorted(ambiguous))} 含同号多焊盘，无法唯一确定飞线端点。")
 
     locked = set(group.locked_pins)
+    # 多单元符号可能给同一物理脚导出多个名称，点名任何专用功能都应锁住该脚。
+    alias_locks: dict[str, str] = {}
+    for aliases in sch_comp.pins_by_name.values():
+        for alias in aliases:
+            if alias.number in group_numbers and alias is not sch_comp.pins_by_number.get(alias.number):
+                reason = _hard_lock_reason(alias)
+                if reason:
+                    alias_locks[alias.number] = reason
     candidate_pins: list[str] = []
+    # 仅明确未连接的脚能充当空位。已接网却没有外部目标的脚保留原分配。
+    signal_items: list[tuple[str, str, str, str, float, float, int]] = []
     for pnum in group.swappable_pins:
         if pnum in locked:
             continue
@@ -242,39 +356,26 @@ def _optimize_single_group(
         net = pad["net"].strip()
         sch_pin = sch_comp.pins_by_number.get(pnum)
         if sch_pin is None or sch_pin.net != net:
+            if sch_pin and re.fullmatch(r"\$[0-9]+N[0-9]+", sch_pin.net) and re.fullmatch(r"\$[0-9]+N[0-9]+", net):
+                return skipped(f"{des}.{pnum} 的原理图和 PCB 自动网名不同（{sch_pin.net} / {net}），跳过该组几何优化。")
             raise ValueError(f"{des}.{pnum} 的原理图与 PCB 网络不一致或缺少引脚")
-        if net in POWER_OR_GROUND_NETS:
-            return GroupOptimizationResult(
-                group_id=group.id,
-                designator=des,
-                description=group.description,
-                before=LayoutMetrics(0, 0, 0.0, 0.0),
-                after=LayoutMetrics(0, 0, 0.0, 0.0),
-                improved=False,
-                assignments=[],
-                skipped_reason=f"焊盘 '{des}.{pnum}' 接入了电源/地网络 '{net}'，已硬锁定禁止交换",
-            )
-        if not net or any(other != des for other, _ in net_pads.get(net, [])):
-            candidate_pins.append(pnum)
-
-    # 为每个候选引脚建立信号需求（net + 目标外部焊盘）；未连接引脚作为空槽位保留
-    signal_items: list[tuple[str, str, str, str, float, float, int]] = []
-    # (original_pin, net, dst_des, dst_pin, dst_x, dst_y, dst_layer)
-    for pnum in candidate_pins:
-        pad = pads_of_comp[pnum]
-        net = str(pad.get("net") or "").strip()
+        reason = _hard_lock_reason(sch_pin) or alias_locks.get(pnum)
+        if reason:
+            return skipped(f"交换组包含 {des}.{pnum}（{reason}），已硬锁定。请修订 swappable_pins。")
         if not net:
+            candidate_pins.append(pnum)
             continue
         nearest = _nearest_external_pad(des, pad, net, net_pads)
         if nearest is None:
             continue
+        candidate_pins.append(pnum)
         dst_des, dst_pad = nearest
         signal_items.append(
             (
                 pnum,
                 net,
                 dst_des,
-                str(dst_pad.get("padNumber") or ""),
+                _pad_number(dst_pad),
                 float(dst_pad["x"]),
                 float(dst_pad["y"]),
                 int(dst_pad.get("layer") or 1),
@@ -282,16 +383,7 @@ def _optimize_single_group(
         )
 
     if len(signal_items) < 2:
-        return GroupOptimizationResult(
-            group_id=group.id,
-            designator=des,
-            description=group.description,
-            before=LayoutMetrics(0, 0, 0.0, 0.0),
-            after=LayoutMetrics(0, 0, 0.0, 0.0),
-            improved=False,
-            assignments=[],
-            skipped_reason="可交换引脚中有效外部连接不足 2 条，无需优化",
-        )
+        return skipped("可交换引脚中有效外部连接不足 2 条，无需优化")
 
     # 收集该器件其余非交换普通信号焊盘作为背景参考飞线（避免优化后与邻近固定脚产生新交叉）
     candidate_set = set(candidate_pins)
@@ -314,7 +406,7 @@ def _optimize_single_group(
                 src_y=float(pad["y"]),
                 src_layer=int(pad.get("layer") or 1),
                 dst_designator=dst_des,
-                dst_pin=str(dst_pad.get("padNumber") or ""),
+                dst_pin=_pad_number(dst_pad),
                 dst_x=float(dst_pad["x"]),
                 dst_y=float(dst_pad["y"]),
                 dst_layer=int(dst_pad.get("layer") or 1),
@@ -347,21 +439,27 @@ def _optimize_single_group(
     best_order = initial_order
     best_metrics = before_metrics
 
-    if len(candidate_pins) <= 7 and len(signal_items) <= 7:
-        for perm in itertools.permutations(candidate_pins, len(signal_items)):
-            m = _compute_metrics(build_segments(perm), background_segments)
+    # 规则锁定的引脚继续参与原计量范围，但不作为移动信号或空闲目的地。
+    available_pins = [pin for pin in candidate_pins if pin not in intent_locked]
+    movable_indices = [i for i, pin in enumerate(initial_order) if pin not in intent_locked]
+    if len(available_pins) <= 7:
+        for perm in itertools.permutations(available_pins, len(movable_indices)):
+            trial = list(initial_order)
+            for i, pin in zip(movable_indices, perm):
+                trial[i] = pin
+            m = _compute_metrics(build_segments(tuple(trial)), background_segments)
             if _score_key(m) < _score_key(best_metrics):
                 best_metrics = m
-                best_order = perm
+                best_order = tuple(trial)
     else:
         # 超过 7 个引脚时采用确定性 2-opt 贪心搜索
         current = list(initial_order)
-        unused = [p for p in candidate_pins if p not in current]
+        unused = [p for p in available_pins if p not in current]
         improved_step = True
         while improved_step:
             improved_step = False
-            for i in range(len(current)):
-                for j in range(i + 1, len(current)):
+            for k, i in enumerate(movable_indices):
+                for j in movable_indices[k + 1:]:
                     trial = list(current)
                     trial[i], trial[j] = trial[j], trial[i]
                     m = _compute_metrics(build_segments(tuple(trial)), background_segments)
@@ -408,20 +506,63 @@ def _optimize_single_group(
     )
 
 
+def _recheck_assignments(
+    rules: PinEyeRuleSet, netlist: NetlistData, results: list[GroupOptimizationResult],
+    bom: dict[str, BomEntry],
+) -> None:
+    """按物理脚模拟所有建议同时生效，复核前后规则，任何新增失败均阻止输出。"""
+    changes: dict[str, dict[str, str]] = {}
+    for group in results:
+        if group.improved:
+            mapping = changes.setdefault(group.designator, {})
+            mapping.update({a.original_pin: "" for a in group.assignments})
+            mapping.update({a.suggested_pin: a.signal_net for a in group.assignments})
+    if not changes:
+        return
+    components = dict(netlist.components)
+    for des, mapping in changes.items():
+        comp = components[des]
+
+        def rewire(pin: NetPin) -> NetPin:
+            return replace(pin, net=mapping[pin.number]) if pin.number in mapping else pin
+
+        components[des] = replace(
+            comp,
+            pins_by_number={k: rewire(pin) for k, pin in comp.pins_by_number.items()},
+            pins_by_name={k: [rewire(pin) for pin in pins] for k, pins in comp.pins_by_name.items()},
+        )
+    nets: dict[str, list[NetPin]] = {}
+    for comp in components.values():
+        for pin in comp.pins_by_number.values():
+            if pin.net:
+                nets.setdefault(pin.net, []).append(pin)
+    proposed = replace(netlist, components=components, nets=nets)
+
+    def failures(data: NetlistData):
+        return {f for f in run_checks(rules, data, bom).findings if f.status == "FAIL"}
+
+    added = failures(proposed) - failures(netlist)
+    if added:
+        raise ValueError("换脚后出现新的规则冲突，已阻止建议 " + ", ".join(sorted({f.rule_id for f in added})))
+
+
 def explore_pin_optimizations(
     rules: PinEyeRuleSet,
     netlist: NetlistData,
     pcb_layout_data: dict,
+    bom_entries: dict[str, BomEntry] | None = None,
 ) -> PinOptimizationReport:
     """基于布局后 PCB 焊盘坐标与规则 PinMux 约束，执行只读引脚重映射优化探索。"""
     if not rules.pinmux_constraints:
         raise ValueError("缺少 pinmux_constraints 优化约束")
     validate_pcb_layout(pcb_layout_data)
     comp_pads, net_pads = _build_pad_index(pcb_layout_data)
+    intent_locks = _intent_locked_pins(rules, netlist)
     results = [
-        _optimize_single_group(group, netlist, comp_pads, net_pads)
+        _optimize_single_group(group, netlist, comp_pads, net_pads, intent_locks[group.designator])
         for group in rules.pinmux_constraints
     ]
+    _recheck_assignments(rules, netlist, results, bom_entries or {})
     return PinOptimizationReport(
         project_name=rules.project,
         pcb_name=str(pcb_layout_data.get("pcbName") or "PCB"),

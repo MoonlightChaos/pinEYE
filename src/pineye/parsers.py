@@ -32,8 +32,18 @@ def _clean(value: object) -> str:
     return str(value).strip() if value is not None else ""
 
 
-def parse_netlist_json(path: str | Path) -> NetlistData:
-    """解析嘉立创 EDA 专业版导出的 JLCEDA 格式 JSON 网表。"""
+def inclusion_flag(value: str) -> bool | None:
+    """识别导出的布尔属性。缺少或未识别的标记保留为未知。"""
+    flag = value.strip().lower()
+    if flag in ("yes", "y", "true", "1", "是"):
+        return True
+    if flag in ("no", "n", "false", "0", "否"):
+        return False
+    return None
+
+
+def parse_netlist_json(path: str | Path, *, pcb: bool = False) -> NetlistData:
+    """解析 JLCEDA JSON 网表。原理图可合并多单元，PCB 位号必须唯一。"""
     file_path = Path(path)
     if not file_path.is_file():
         raise ParseError(f"网表文件不存在: {file_path}")
@@ -60,6 +70,21 @@ def parse_netlist_json(path: str | Path) -> NetlistData:
             continue
 
         existing = components.get(designator)
+        if existing:
+            if pcb:
+                raise ParseError(f"PCB 网表位号 {designator} 重复，请核对板卡范围和同位号器件")
+            for field, previous in (("FootprintName", existing.footprint_name),
+                                    ("Manufacturer Part", existing.manufacturer_part),
+                                    ("Supplier Part", existing.supplier_part)):
+                current = _clean(props.get(field))
+                if previous and current and previous != current:
+                    raise ParseError(f"网表重复位号 {designator} 的 {field} 冲突: {previous} / {current}")
+            for field, previous in (("Add into BOM", existing.add_into_bom),
+                                    ("Convert to PCB", existing.convert_to_pcb)):
+                old_flag = inclusion_flag(previous)
+                new_flag = inclusion_flag(_clean(props.get(field)))
+                if old_flag is not None and new_flag is not None and old_flag != new_flag:
+                    raise ParseError(f"网表重复位号 {designator} 的 {field} 冲突")
         pins_by_number = dict(existing.pins_by_number) if existing else {}
         pins_by_name: dict[str, list[NetPin]] = (
             {k: list(v) for k, v in existing.pins_by_name.items()} if existing else {}
@@ -71,7 +96,9 @@ def parse_netlist_json(path: str | Path) -> NetlistData:
         for pin_key, raw_pin in sorted(pin_map.items()):
             if not isinstance(raw_pin, dict):
                 raise ParseError(f"器件 {designator} 的引脚 {pin_key} 记录必须为对象")
-            number = _clean(raw_pin.get("number") or pin_key)
+            number = _clean(raw_pin.get("number")) or _clean(pin_key)
+            if pcb and not isinstance(raw_pin.get("net"), str):
+                raise ParseError(f"PCB 网表物理脚 {designator}.{number} 缺少有效的网络字段")
             name = _clean(raw_pin.get("name"))
             net = _clean(raw_pin.get("net"))
             pin_obj = NetPin(
@@ -81,11 +108,17 @@ def parse_netlist_json(path: str | Path) -> NetlistData:
                 net=net,
                 pin_class=_clean(raw_pin.get("pinClass")),
             )
-            if number:
+            previous_pin = pins_by_number.get(number)
+            if previous_pin and previous_pin.net != net:
+                raise ParseError(
+                    f"网表物理脚 {designator}.{number} 重复且网络冲突: "
+                    f"{previous_pin.net or '<未连接>'} / {net or '<未连接>'}"
+                )
+            if number and (previous_pin is None or not previous_pin.name):
                 pins_by_number[number] = pin_obj
-            if name:
+            if name and not any(pin.number == number for pin in pins_by_name.get(name, [])):
                 pins_by_name.setdefault(name, []).append(pin_obj)
-            if net:
+            if net and previous_pin is None:
                 nets.setdefault(net, []).append(pin_obj)
 
         components[designator] = NetComponent(
@@ -156,23 +189,20 @@ def _parse_populate_flag(row: dict[str, str]) -> bool | None:
     flags = set()
     for col in ("Populate", "DNP", "Mounted"):
         val = _clean(row.get(col)).lower()
-        if val in ("yes", "true", "1", "是"):
-            flags.add(col != "DNP")
-        elif val in ("no", "false", "0", "否"):
-            flags.add(col == "DNP")
+        flag = inclusion_flag(val)
+        if flag is not None:
+            flags.add(not flag if col == "DNP" else flag)
         elif val == "dnp":
             flags.add(False)
+        elif val:
+            raise ParseError(f"BOM 位号 {row.get('Designator', '')} 的 {col} 贴装标记无法识别 '{val}'")
     if len(flags) > 1:
         raise ParseError(f"BOM 位号 {row.get('Designator', '')} 的贴片标记冲突")
     if flags:
         return flags.pop()
     # 旧版本导出仅含 Add into BOM，有明确贴片标记时以贴片标记为准。
     included = _clean(row.get("Add into BOM")).lower()
-    if included in ("yes", "true", "1", "是"):
-        return True
-    if included in ("no", "false", "0", "否", "dnp"):
-        return False
-    return None
+    return False if included == "dnp" else inclusion_flag(included)
 
 
 def parse_bom_csv(path: str | Path) -> dict[str, BomEntry]:
@@ -203,19 +233,28 @@ def parse_bom_csv(path: str | Path) -> dict[str, BomEntry]:
 
     entries: dict[str, BomEntry] = {}
     for raw_row in reader:
+        if None in raw_row:
+            raise ParseError(f"BOM 第 {reader.line_num} 行字段多于表头，请检查含逗号的位号是否已加引号")
         row = {_clean(k): _clean(v) for k, v in raw_row.items() if k is not None}
         raw_des = row.get("Designator", "")
         if not raw_des:
             continue
 
-        qty_raw = row.get("Quantity", "1")
-        try:
-            qty = int(qty_raw) if qty_raw else 1
-        except ValueError:
-            qty = 1
-
         populate_flag = _parse_populate_flag(row)
         designators = [item.strip() for item in raw_des.split(",") if item.strip()]
+        if not designators:
+            raise ParseError(f"BOM 第 {reader.line_num} 行没有可识别的位号")
+        qty = len(designators)
+        if "Quantity" in row:
+            qty_raw = row["Quantity"]
+            if not qty_raw.isascii() or not qty_raw.isdecimal():
+                raise ParseError(f"BOM 第 {reader.line_num} 行 {raw_des} 的 Quantity 应为单板整数，实际为 '{qty_raw}'")
+            qty = int(qty_raw)
+            if qty != len(designators) and not (qty == 0 and populate_flag is False):
+                raise ParseError(
+                    f"BOM 第 {reader.line_num} 行 {raw_des} 的 Quantity={qty} 与单板位号数 "
+                    f"{len(designators)} 不一致，只有明确标为 DNP 的行可填 0"
+                )
         for des in designators:
             if des in entries:
                 raise ParseError(f"BOM 位号 {des} 重复（第 {reader.line_num} 行），请检查合并行和重复物料")

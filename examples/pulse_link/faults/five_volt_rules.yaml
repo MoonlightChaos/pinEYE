@@ -1,0 +1,26 @@
+# 下列电压和阈值由示例定义，两种器件均为虚构型号。
+version: 1
+project: Pulse Link
+connections:
+  - id: pulse_path
+    name: Pulse source to counter
+    from: {designator: U1, pin: "2", pin_name: OUT}
+    to: {designator: U2, pin: "2", pin_name: IN}
+    expected_net: PULSE
+power_domains:
+  - id: logic_supply
+    net: VLOGIC
+    voltage: 5.0  # 故障样例：供应电压改为 5 V。
+    pins:
+      - {designator: U1, pin: "1", min_v: 3.0, max_v: 3.6}
+      - {designator: U2, pin: "1", min_v: 3.0, max_v: 3.6}
+io_levels:
+  - id: pulse_level
+    from: {designator: U1, pin: "2"}
+    to: {designator: U2, pin: "2"}
+    domain: logic_supply
+    max_input_v: 3.6
+    voh_min: 2.8
+    vih_min: 2.0
+    vol_max: 0.3
+    vil_max: 0.8

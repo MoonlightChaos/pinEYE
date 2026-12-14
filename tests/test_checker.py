@@ -75,6 +75,7 @@ def _write_fixture(tmp_dir: Path, swap_uart: bool = False, wrong_mpn: bool = Fal
     bom_text = (
         "No.\tQuantity\tComment\tDesignator\tFootprint\tValue\tManufacturer Part\tManufacturer\tSupplier Part\tSupplier\n"
         "1\t1\tCH32V307\tU1\tLQFP-100\t\tCH32V307VCT6\tWCH\tC2943979\tLCSC\n"
+        "3\t1\tSeries\tR25\tR0402\t0R\t\t\t\t\n"
         f"2\t1\tESP\tU14\tWIFIM-19P\t\t{u14_mpn}\tESPRESSIF\t{u14_sp}\tLCSC\n"
     )
     bom_path = tmp_dir / "bom.csv"

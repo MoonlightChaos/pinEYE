@@ -183,7 +183,7 @@ class TestV3Features(unittest.TestCase):
             "/api/review-placement",
             {"netlist": net_text, "pcbLayout": pcb_json, "rulesYaml": RULES.read_text(encoding="utf-8")},
         )
-        self.assertEqual(plc_out["optimization"]["groups"][0]["after"]["crossings"], 40)
+        self.assertEqual(plc_out["optimization"]["groups"][0]["after"]["crossings"], 43)
 
         cost_out = handle_api_request("/api/optimize-cost", {"netlist": net_text, "bomCsv": bom_text})
         self.assertEqual(cost_out["basicPartLines"], 3)

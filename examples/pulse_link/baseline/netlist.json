@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "projectId": "pineye-original-pulse-link",
+  "components": {
+    "sender": {
+      "props": {
+        "Designator": "U1",
+        "DeviceName": "Pulse source",
+        "Manufacturer Part": "DEMO-PULSE-OUT",
+        "FootprintName": "DEMO-3PAD",
+        "Add into BOM": "yes",
+        "Convert to PCB": "yes"
+      },
+      "pinInfoMap": {
+        "1": {"name": "VDD", "number": "1", "net": "VLOGIC"},
+        "2": {"name": "OUT", "number": "2", "net": "PULSE"},
+        "3": {"name": "GND", "number": "3", "net": "GND"}
+      }
+    },
+    "receiver": {
+      "props": {
+        "Designator": "U2",
+        "DeviceName": "Pulse counter",
+        "Manufacturer Part": "DEMO-PULSE-IN",
+        "FootprintName": "DEMO-3PAD",
+        "Add into BOM": "yes",
+        "Convert to PCB": "yes"
+      },
+      "pinInfoMap": {
+        "1": {"name": "VDD", "number": "1", "net": "VLOGIC"},
+        "2": {"name": "IN", "number": "2", "net": "PULSE"},
+        "3": {"name": "GND", "number": "3", "net": "GND"}
+      }
+    }
+  }
+}

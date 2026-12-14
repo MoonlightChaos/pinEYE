@@ -14,12 +14,15 @@ CATEGORY_LABELS = {
     "connection": "引脚连接",
     "isolated_net": "网络隔离",
     "bom": "BOM 用料",
+    "power": "电源域",
+    "io_level": "IO 电平",
 }
 
 STAGE_TITLES = {
     "schematic": "原理图确认报告",
     "placement": "布局后中期确认报告",
     "signoff": "投板前综合签核报告",
+    "enet": "原理图与 PCB 网表核对（仅器件、封装及连接）",
 }
 
 LIGHT_LABELS = {
@@ -50,7 +53,20 @@ def _render_table(findings: list[CheckFinding]) -> list[str]:
     return lines
 
 
-def render_markdown_report(report: CheckReport) -> str:
+def render_coverage(coverage: dict) -> str:
+    lines = ["## 设计规则覆盖范围", "", "| 对象 | 规则涉及 / 总数 | 覆盖率 |", "| --- | ---: | ---: |"]
+    for key, label in (("pins", "物理引脚"), ("nets", "网络"), ("bom", "BOM 位号")):
+        metric = coverage[key]
+        if metric is not None:
+            lines.append(f"| {label} | {metric['covered']} / {metric['total']} | {metric['percent']:g}% |")
+    nets = coverage["uncovered_interfaces"]
+    if nets:
+        lines.extend(["", "按名称识别、尚未声明规则的接口网络包括 " + "、".join(_esc(n) for n in nets) + "。"])
+    lines.extend(["", "覆盖率统计显式规则涉及的对象。网络中任一端点被引用即计入。", ""])
+    return "\n".join(lines)
+
+
+def render_markdown_report(report: CheckReport, coverage: dict | None = None) -> str:
     """将 V1 规则校验结果渲染为内容完全确定（无随机字段/时间戳）的 Markdown 报告。"""
     lines: list[str] = [
         "# 全视之眼（PinEye）原理图与 BOM 复核报告",
@@ -62,6 +78,8 @@ def render_markdown_report(report: CheckReport) -> str:
         "",
     ]
 
+    if coverage:
+        lines.append(render_coverage(coverage))
     failed_items = [f for f in report.findings if f.status == "FAIL"]
     if failed_items:
         lines.extend(
@@ -164,6 +182,17 @@ def render_stage_review_markdown(review: StageReviewResult) -> str:
         lines.append(f"- **投板结论**：**{review.verdict}** — {review.verdict_reason}")
     lines.append("")
 
+    if review.evidence:
+        checks = (("bom", "BOM"), ("pcb", "PCB 布局"), ("schDrc", "SCH DRC"), ("pcbDrc", "PCB DRC"))
+        lines.append("已取得 " + "、".join(label for key, label in checks if review.evidence.get(key)) + "。")
+        for key, label in (("schDrcCount", "原理图"), ("pcbDrcCount", "PCB")):
+            count = review.evidence.get(key)
+            lines.append(f"{label} DRC " + (f"报告 {count} 项问题。" if count is not None else "未提供。"))
+        if review.evidence.get("snapshot"):
+            lines.append(f"快照来源为 {review.evidence['snapshot']}。")
+        lines.append("")
+    if review.coverage:
+        lines.append(render_coverage(review.coverage))
     active = [f for f in review.findings if not f.ignored]
     ignored = [f for f in review.findings if f.ignored]
 
@@ -248,6 +277,8 @@ def stage_review_to_dict(review: StageReviewResult) -> dict[str, Any]:
         "stage": review.stage,
         "projectName": review.project_name,
         "summary": asdict(review.summary),
+        "coverage": review.coverage,
+        "evidence": review.evidence,
         "verdict": review.verdict,
         "verdictReason": review.verdict_reason,
         "findings": [asdict(f) for f in review.findings],

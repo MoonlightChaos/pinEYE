@@ -120,6 +120,22 @@ def _is_resistor(comp: NetComponent) -> bool:
     return comp.designator.upper().startswith(("R", "RN"))
 
 
+def _shared_spi_display(components: list[NetComponent]) -> bool:
+    """部分 SPI 显示屏将串行时钟、数据标为 SCL、SDA。须同时有共用片选及数据/命令线。"""
+    descriptions = [f"{c.device_name} {c.description} {c.footprint_name}".upper() for c in components]
+    if not any("SPI" in text and ("TFT" in text or "LCD" in text) for text in descriptions):
+        return False
+    controls = []
+    for comp in components:
+        pins = {pin.name.upper(): pin.net for pin in comp.pins_by_number.values() if pin.net}
+        chip_select = pins.get("CS")
+        command = pins.get("DC") or pins.get("RS") or pins.get("D/C")
+        if not chip_select or not command or chip_select == command:
+            return False
+        controls.append((chip_select, command))
+    return len(set(controls)) == 1
+
+
 def run_schematic_heuristics(
     netlist: NetlistData,
     bom_entries: dict[str, BomEntry],
@@ -269,8 +285,11 @@ def run_schematic_heuristics(
     for net_name, pins in sorted(netlist.nets.items()):
         if not BUS_SIGNAL_KEYWORDS["I2C"].search(net_name):
             continue
-        ic_count = len({p.designator for p in pins if p.designator in netlist.components and _is_ic(netlist.components[p.designator])})
+        refs = {p.designator for p in pins if p.designator in netlist.components and _is_ic(netlist.components[p.designator])}
+        ic_count = len(refs)
         if ic_count < 2:
+            continue
+        if net_name.upper() in ("SCL", "SDA") and _shared_spi_display([netlist.components[d] for d in refs]):
             continue
         has_pullup = False
         for pin in pins:
@@ -334,6 +353,9 @@ def run_schematic_heuristics(
     # 6. MCU 硬件外设（I2C / SPI / UART）未使用提醒（黄灯）
     for des, comp in sorted(netlist.components.items()):
         if not _is_ic(comp) or len(comp.pins_by_number) < 16:
+            continue
+        # FPGA/CPLD 的总线可由逻辑实现，不能套用固定外设管脚检查。
+        if re.search(r"FPGA|CPLD", f"{comp.device_name} {comp.description}", re.I):
             continue
         # 收集该芯片符号引脚自身标出的硬件外设能力
         periph_capable_pins: dict[str, list[NetPin]] = {k: [] for k in BUS_SIGNAL_KEYWORDS}

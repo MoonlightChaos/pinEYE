@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pineye.models import BomEntry, CheckFinding, CheckReport, NetlistData, NetPin
+from pineye.parsers import inclusion_flag
 from pineye.rules import (
     BomRule,
     ConnectionRule,
@@ -31,6 +32,9 @@ def _resolve_pin(
         if pin_obj is None:
             return None, f"器件 '{spec.designator}' 不存在引脚编号 '{spec.pin}'"
         if spec.pin_name and pin_obj.name != spec.pin_name:
+            for alias in comp.pins_by_name.get(spec.pin_name, []):
+                if alias.number == spec.pin:
+                    return alias, None
             return (
                 None,
                 f"器件 '{spec.designator}' 引脚 '{spec.pin}' 实际名称为 '{pin_obj.name}'，与预期 '{spec.pin_name}' 不符",
@@ -151,7 +155,9 @@ def _check_hop(
     )
 
 
-def _evaluate_connection_rule(rule: ConnectionRule, netlist: NetlistData) -> list[CheckFinding]:
+def _evaluate_connection_rule(
+    rule: ConnectionRule, netlist: NetlistData, bom_entries: dict[str, BomEntry]
+) -> list[CheckFinding]:
     if not rule.via:
         return [_check_hop(rule, "", rule.source, rule.target, netlist, expected_net=rule.expected_net)]
 
@@ -160,6 +166,18 @@ def _evaluate_connection_rule(rule: ConnectionRule, netlist: NetlistData) -> lis
     for hop in rule.via:
         chain.append(PinEndpointSpec(designator=hop.designator, pin=hop.in_pin))
         chain.append(PinEndpointSpec(designator=hop.designator, pin=hop.out_pin))
+        exists, populated, *_ = _resolve_bom_fields(hop.designator, bom_entries, netlist)
+        if not populated:
+            start = f"{rule.source.designator}.{_format_pin_label(rule.source)}"
+            end = f"{rule.target.designator}.{_format_pin_label(rule.target)}"
+            findings.append(CheckFinding(
+                rule_id=rule.id, rule_name=rule.name, category="connection", status="FAIL",
+                severity=rule.severity, designator=hop.designator, pin=f"{hop.in_pin} -> {hop.out_pin}",
+                expected=f"{start} 到 {end} 的串联路径需要贴装 {hop.designator}",
+                actual=(f"串联器件 {hop.designator} 标记为 DNP，无法通过该器件连通"
+                        if exists else f"BOM 缺少串联器件 {hop.designator}，无法确认该路径贴装"),
+                hint="核对本版贴装清单及串联路径规则。"
+            ))
     chain.append(rule.target)
 
     # 依次检查每个相邻节点对：(source -> via[0].in), (via[0].out -> via[1].in / target)...
@@ -269,13 +287,13 @@ def _resolve_bom_fields(
     if bom is not None:
         if bom.populate is not None:
             is_populated = bom.populate
-        elif comp is not None and comp.add_into_bom:
-            is_populated = comp.add_into_bom.lower() in ("yes", "true", "1")
+        elif comp is not None:
+            is_populated = inclusion_flag(comp.add_into_bom) is not False
         else:
             is_populated = True
     else:
         # 仅存在于网表而不在 BOM 导出中：若 Add into BOM=no 则视作 DNP，否则视作 BOM 缺失
-        if comp is not None and comp.add_into_bom.lower() in ("no", "false", "0"):
+        if comp is not None and inclusion_flag(comp.add_into_bom) is False:
             is_populated = False
         else:
             return False, False, mpn, supplier_part, footprint
@@ -429,6 +447,73 @@ def _evaluate_bom_rule(
     return findings
 
 
+def _electrical_checks(rules: PinEyeRuleSet, netlist: NetlistData) -> list[CheckFinding]:
+    """按用户声明的供电、容限及逻辑阈值检查，电平转换器两侧分别声明。"""
+    findings = []
+    voltages = {domain.id: domain.voltage for domain in rules.power_domains}
+    supply_nets = {domain.net for domain in rules.power_domains}
+    unverified_supplies = set()
+    for domain in rules.power_domains:
+        for supply in domain.pins:
+            spec = supply.endpoint
+            pin, error = _resolve_pin(netlist, spec)
+            valid = pin is not None and pin.net == domain.net and supply.min_v <= domain.voltage <= supply.max_v
+            if not valid:
+                unverified_supplies.add((domain.id, spec.designator))
+            findings.append(CheckFinding(
+                rule_id=domain.id, rule_name=f"电源域 {domain.id}", category="power",
+                status="PASS" if valid else "FAIL", severity="error", designator=spec.designator,
+                pin=_format_pin_label(spec), expected=f"{domain.net}，{supply.min_v:g} 至 {supply.max_v:g} V",
+                actual=error or f"{pin.net or '悬空'}，声明供电 {domain.voltage:g} V",
+                hint="按器件工作范围核对电源网络及规则中的标称供电。",
+            ))
+    for rule in rules.io_levels:
+        driver, left_error = _resolve_pin(netlist, rule.source)
+        receiver, right_error = _resolve_pin(netlist, rule.target)
+        errors = [message for message in (left_error, right_error) if message]
+        level = voltages[rule.domain]
+        limits = []
+        if (rule.domain, rule.source.designator) in unverified_supplies:
+            errors.append(f"驱动器件 {rule.source.designator} 的 {rule.domain} 供电引脚检查失败")
+        if driver and receiver:
+            if not driver.net or driver.net != receiver.net or driver == receiver:
+                errors.append(f"需两个直接同网的不同端点，实际为 {driver.net or '悬空'} / {receiver.net or '悬空'}")
+            elif driver.net in supply_nets or driver.net.upper() in {"GND", "AGND", "DGND", "VSS"}:
+                errors.append(f"IO 信号两端均连接到供电或地网络 {driver.net}")
+        if rule.max_input_v is not None:
+            limits.append(f"输入上限 {rule.max_input_v:g} V")
+            if level > rule.max_input_v:
+                errors.append(f"驱动域 {level:g} V 超过输入上限 {rule.max_input_v:g} V")
+        if rule.voh_min is not None:
+            limits.append(f"VOH≥VIH ({rule.voh_min:g} / {rule.vih_min:g} V)")
+            if rule.voh_min < rule.vih_min:
+                errors.append("输出高电平下限不足")
+        else:
+            limits.append("VOH/VIH 未声明")
+        if rule.vol_max is not None:
+            limits.append(f"VOL≤VIL ({rule.vol_max:g} / {rule.vil_max:g} V)")
+            if rule.vol_max > rule.vil_max:
+                errors.append("输出低电平上限过高")
+        else:
+            limits.append("VOL/VIL 未声明")
+        missing_limit = rule.max_input_v is None
+        if missing_limit:
+            limits.append("需声明输入耐压")
+        actual = "；".join(errors) or f"{rule.domain} 标称 {level:g} V 同网直连"
+        if missing_limit:
+            actual += "，缺少 max_input_v"
+        findings.append(CheckFinding(
+            rule_id=rule.id, rule_name=f"IO 电平 {rule.id}", category="io_level",
+            status="FAIL" if errors or missing_limit else "PASS",
+            severity="warning" if missing_limit and not errors else "error",
+            designator=f"{rule.source.designator} -> {rule.target.designator}",
+            pin=f"{_format_pin_label(rule.source)} -> {_format_pin_label(rule.target)}",
+            expected="，".join(limits), actual=actual,
+            hint="核对数据手册中该工作模式的容限和逻辑阈值。电平转换器两侧请分别声明。",
+        ))
+    return findings
+
+
 def run_checks(
     rules: PinEyeRuleSet,
     netlist: NetlistData,
@@ -438,7 +523,7 @@ def run_checks(
     findings: list[CheckFinding] = []
 
     for conn_rule in rules.connections:
-        findings.extend(_evaluate_connection_rule(conn_rule, netlist))
+        findings.extend(_evaluate_connection_rule(conn_rule, netlist, bom_entries))
 
     for iso_rule in rules.isolated_nets:
         findings.extend(_evaluate_isolated_net_rule(iso_rule, netlist))
@@ -446,6 +531,7 @@ def run_checks(
     for bom_rule in rules.bom_rules:
         findings.extend(_evaluate_bom_rule(bom_rule, bom_entries, netlist))
 
+    findings.extend(_electrical_checks(rules, netlist))
     total = len(findings)
     failed_errors = sum(1 for f in findings if f.status == "FAIL" and f.severity == "error")
     warnings = sum(1 for f in findings if f.status == "FAIL" and f.severity == "warning")

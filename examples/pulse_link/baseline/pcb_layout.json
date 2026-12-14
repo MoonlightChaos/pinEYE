@@ -1,0 +1,17 @@
+{
+  "pcbName": "Pulse Link",
+  "componentCount": 2,
+  "padCount": 6,
+  "components": [
+    {"designator": "U1", "x": 0, "y": 20, "pads": [
+      {"padNumber": "1", "net": "VLOGIC", "x": 0, "y": 0,  "layer": 1},
+      {"padNumber": "2", "net": "PULSE",  "x": 0, "y": 20, "layer": 1},
+      {"padNumber": "3", "net": "GND",    "x": 0, "y": 40, "layer": 1}
+    ]},
+    {"designator": "U2", "x": 80, "y": 20, "pads": [
+      {"padNumber": "1", "net": "VLOGIC", "x": 80, "y": 0,  "layer": 1},
+      {"padNumber": "2", "net": "PULSE",  "x": 80, "y": 20, "layer": 1},
+      {"padNumber": "3", "net": "GND",    "x": 80, "y": 40, "layer": 1}
+    ]}
+  ]
+}

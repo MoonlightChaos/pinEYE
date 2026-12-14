@@ -71,7 +71,7 @@ class CheckFinding:
 
     rule_id: str
     rule_name: str
-    category: Literal["connection", "isolated_net", "bom"]
+    category: Literal["connection", "isolated_net", "bom", "power", "io_level"]
     status: StatusType
     severity: SeverityType
     designator: str
