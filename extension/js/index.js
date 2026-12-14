@@ -16,7 +16,7 @@ var edaEsbuildExportName = (() => {
     }
 
     const ok = await eda.sys_IFrame.openIFrame('/iframe/panel.html', 960, 700, PANEL_ID, {
-      title: '全视之眼 (PinEye) — 硬件复核与降本工作台',
+      title: 'PinEye 全视之眼 · 工程复核与规则工作台',
       minimizeButton: true,
       maximizeButton: true,
       grayscaleMask: false,

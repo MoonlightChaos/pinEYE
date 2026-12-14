@@ -23,7 +23,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
-      font-size: 13px;
+      font-size: 14px;
     }
     .header {
       display: flex;
@@ -35,7 +35,7 @@
     .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
     .btn-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
       gap: 8px;
       margin-bottom: 12px;
     }
@@ -86,7 +86,7 @@
     }
     .settings-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
       gap: 8px 12px;
     }
     .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
@@ -145,6 +145,26 @@
       font-size: 12px;
       margin: 6px 0 0;
     }
+    :root { color-scheme: light dark; --surface: #f6f8fa; }
+    body { line-height: 1.5; overflow-wrap: anywhere; }
+    .action-btn, input, textarea { color: var(--text); background-color: var(--card); }
+    .finding, pre, th { background: var(--surface); }
+    .action-btn .d, .field label, .status-pill { font-size: 12px; }
+    .light-GREEN { background: #157347; }
+    .light-YELLOW { background: #925400; }
+    .finding-head { flex-wrap: wrap; }
+    .locate-row, .draft-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .metrics { display: flex; gap: 6px 18px; padding: 0; list-style: none; flex-wrap: wrap; }
+    .metrics b { margin-right: 4px; }
+    .section-heading { font-size: 14px; margin: 12px 0 4px; }
+    #draftPreview, #cfgRulesYaml { font-family: ui-monospace, monospace; resize: vertical; }
+    #resultArea { overflow-x: auto; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #14181e; --card: #20262e; --surface: #292f39; --border: #475362; --text: #eff3f8; --muted: #b0bdcc; --primary: #91b8ff; --green: #75d59c; --yellow: #e8b76e; --red: #ff9c9c; }
+      .status-pill { background: #333d58; color: #d4e0ff; }
+      .light-RED { background: #a52e38; }
+    }
     .hidden { display: none; }
   </style>
 </head>
@@ -152,7 +172,7 @@
   <div class="header">
     <div>
       <h1>全视之眼 (PinEye) 硬件复核与降本工作台</h1>
-      <div class="sub">面向原理图确认 · 布局中期确认 · 投板前签核 · BOM 成本优化（全只读，不修改原图）</div>
+      <div class="sub">从当前工程读取网表、BOM 和 PCB。点击异常位号可在 EDA 中查看器件或焊盘。</div>
     </div>
   </div>
 
@@ -167,7 +187,7 @@
     </button>
     <button class="action-btn" data-action="signoff">
       <span class="t">3. 投板前确认</span>
-      <span class="d">综合DRC/BOM/规则 · 投板建议</span>
+      <span class="d">网表、BOM、PCB 三方核对 · DRC</span>
     </button>
     <button class="action-btn" data-action="cost">
       <span class="t">4. 成本优化</span>
@@ -178,10 +198,23 @@
   <div class="toolbar">
     <button class="mini-btn" id="btnToggleSettings">⚙️ 配置引擎 / API Key / 项目规则</button>
     <button class="mini-btn" id="btnCopyPrompt">📋 一键复制 AI 复核提示词</button>
-    <button class="mini-btn" id="btnClearIgnores">🧹 清空本扩展忽略记录</button>
+    <button class="mini-btn" id="btnClearIgnores">清空本工程忽略记录</button>
+    <button class="mini-btn" id="btnDraftRules">从当前设计生成规则草稿</button>
     <span class="status-pill" id="engineStatus">检测本地 PinEye 服务中...</span>
   </div>
 
+  <section class="card hidden field" id="draftPanel" aria-label="工程规则草稿">
+    <h2 class="section-heading">工程规则草稿</h2>
+    <p id="draftStatus" role="status"></p>
+    <div id="draftContent" class="hidden">
+      <label for="draftPreview">建议的 YAML 规则，请对照设计意图复核引脚和网络。</label>
+      <textarea id="draftPreview" rows="8" readonly></textarea>
+      <div class="draft-actions">
+        <button class="mini-btn" id="btnCopyDraft">复制草稿</button>
+        <button class="mini-btn" id="btnLoadDraft">载入配置编辑框</button>
+      </div>
+    </div>
+  </section>
   <div class="card hidden" id="settingsPanel">
     <div class="settings-grid">
       <div class="field">
@@ -223,6 +256,9 @@
 
       let lastReportData = null;
       let lastMode = '';
+      let draft = null;
+      let locating = false;
+      let collecting = false;
       let config = {
         bridgeUrl: 'http://127.0.0.1:18421',
         aiBaseUrl: 'https://api.deepseek.com/v1',
@@ -256,6 +292,9 @@
           : null;
         const changed = id !== projectId;
         projectId = id;
+        draft = null;
+        el('draftPreview').value = '';
+        el('draftPanel').classList.add('hidden');
         config.rulesYaml = typeof saved?.rulesYaml === 'string' ? saved.rulesYaml : '';
         ignores = saved?.ignores && typeof saved.ignores === 'object' ? saved.ignores : {};
         el('cfgRulesYaml').value = config.rulesYaml;
@@ -550,6 +589,126 @@
         resultArea.innerHTML = html;
       }
 
+      function findingTargets(f) {
+        const refs = String(f.designator || '').split(/\s*(?:->|→|,|，|&)\s*/);
+        const parts = String(f.pin || '').split(/\s*(?:->|→|,|，|&)\s*/);
+        const refsOnly = new Set(refs.filter(ref => /^[\w][\w.-]*\d[\w.-]*$/u.test(ref)));
+        const targets = [];
+        for (const ref of refsOnly) {
+          const pins = new Set();
+          for (const [i, part] of parts.entries()) {
+            const qualified = part.match(/^([\w-]+)\.([\w-]+)\s*(?:\([^)]*\))?$/);
+            const simple = part.match(/^([\w-]+)\s*(?:\([^)]*\))?$/);
+            if (qualified && qualified[1] === ref) pins.add(qualified[2]);
+            else if (simple && simple[1] !== '-' &&
+                     (refs.length === 1 || (refs.length === parts.length && refs[i] === ref))) pins.add(simple[1]);
+          }
+          if (pins.size) pins.forEach(pin => targets.push({ ref, pin }));
+          else targets.push({ ref, pin: '' });
+        }
+        return targets;
+      }
+
+      function primitiveState(object, field) {
+        const method = 'getState_' + field;
+        return typeof object[method] === 'function' ? object[method]() : object[field[0].toLowerCase() + field.slice(1)];
+      }
+
+      async function locateTarget(target, reportProject, report) {
+        async function checkProject() {
+          if (!reportProject || reportProject !== await activeProjectId() || report !== lastReportData) {
+            throw new Error('当前工程或报告已变化，请重新复核后定位。');
+          }
+        }
+        await checkProject();
+        const { ref, pin, pcb } = target;
+        const editor = eda.dmt_EditorControl;
+        const api = pcb ? eda.pcb_PrimitiveComponent : eda.sch_PrimitiveComponent;
+        const select = pcb ? eda.pcb_SelectControl : eda.sch_SelectControl;
+        const viewName = pcb ? 'PCB' : '原理图';
+        if (!api?.getAll || !select?.doSelectPrimitives || !editor?.openDocument || !editor.waitForDocumentReady) {
+          throw new Error('当前 EDA 版本缺少定位接口，请在' + viewName + '中搜索 ' + ref + '。');
+        }
+        let docs = pcb ? await eda.dmt_Pcb.getAllPcbsInfo() : await eda.dmt_Schematic.getAllSchematicPagesInfo();
+        if (!docs?.length) throw new Error('当前工程没有可定位的' + viewName + '文档。');
+        if (pcb && docs.length > 1) throw new Error('工程中有多个 PCB，请在目标 PCB 内搜索 ' + ref + '。');
+        if (!pcb && docs[0].parentSchematicUuid) {
+          // The snapshot exports the schematic containing the first page.
+          docs = docs.filter(page => page.parentSchematicUuid === docs[0].parentSchematicUuid);
+        }
+        const matches = [];
+        async function openPage(uuid) {
+          await checkProject();
+          const tab = await editor.openDocument(uuid);
+          if (!tab || !await editor.waitForDocumentReady(tab, 30000)) throw new Error('文档加载失败，请重试或手动搜索 ' + ref + '。');
+          await checkProject();
+          return tab;
+        }
+        let lastPage, tab;
+        for (const doc of docs) {
+          tab = await openPage(doc.uuid);
+          lastPage = doc.uuid;
+          const comps = await api.getAll();
+          for (const component of comps || []) {
+            if (String(primitiveState(component, 'Designator')) !== ref) continue;
+            const id = primitiveState(component, 'PrimitiveId');
+            if (!id) continue;
+            let pins = [];
+            if (pin && api.getAllPinsByPrimitiveId) {
+              try { pins = await api.getAllPinsByPrimitiveId(id); } catch { /* Fall back to the component on older clients. */ }
+            }
+            const pinIds = (pins || []).filter(p => String(primitiveState(p, pcb ? 'PadNumber' : 'PinNumber')) === pin)
+              .map(p => primitiveState(p, 'PrimitiveId')).filter(Boolean);
+            matches.push({ uuid: doc.uuid, id, pinIds });
+          }
+        }
+        const exact = matches.filter(m => m.pinIds.length);
+        const candidates = exact.length ? exact : matches;
+        if (candidates.length !== 1) {
+          throw new Error((candidates.length ? '存在多个匹配器件' : '未找到器件') + '，请在' + viewName + '中手动搜索 ' + ref + '。');
+        }
+        const match = candidates[0];
+        if (match.uuid !== lastPage) tab = await openPage(match.uuid);
+        await checkProject();
+        if (editor.activateDocument && !await editor.activateDocument(tab)) throw new Error('无法激活目标文档，请手动搜索 ' + ref + '。');
+        await checkProject();
+        if (select.clearSelected) await select.clearSelected();
+        await checkProject();
+        let pinned = false;
+        if (match.pinIds.length) {
+          try { pinned = await select.doSelectPrimitives(match.pinIds); } catch { /* The editor may only support component selection. */ }
+        }
+        if (!pinned) {
+          await checkProject();
+          if (!await select.doSelectPrimitives(match.id)) throw new Error('找到 ' + ref + '，但客户端未能选中，请手动搜索。');
+        }
+        await checkProject();
+        let zoomed = false;
+        if (editor.zoomToSelectedPrimitives) {
+          try { zoomed = await editor.zoomToSelectedPrimitives(tab); } catch { /* The selected item remains available on the canvas. */ }
+        }
+        let message = '已选中' + viewName + ' ' + ref + (pinned ? (pcb ? ' 焊盘 ' : ' 引脚 ') + pin : ' 器件');
+        if (pin && !pinned) message += '，请在器件上核对 ' + pin;
+        return message + (zoomed ? '。' : '。客户端未能缩放，请在画布上查看选中项。');
+      }
+
+      function coverageHtml(data) {
+        const coverage = data.coverage;
+        if (!coverage) return '';
+        const rows = [['pins', '引脚'], ['nets', '网络'], ['bom', 'BOM 位号']].filter(([key]) => coverage[key]);
+        let html = '<h2 class="section-heading">自定义规则覆盖</h2><ul class="metrics">';
+        for (const [key, label] of rows) {
+          const { covered, total, percent } = coverage[key];
+          html += '<li><b>' + label + '</b>' + escHtml(covered) + ' / ' + escHtml(total) +
+            (Number.isFinite(percent) ? '（' + escHtml(percent) + '%）' : '') + '</li>';
+        }
+        html += '</ul>';
+        const nets = coverage.uncovered_interfaces || [];
+        if (nets.length) html += '<details><summary>尚未覆盖的接口网络（' + nets.length + '）</summary><p>' +
+          nets.map(escHtml).join('、') + '</p></details>';
+        return html;
+      }
+
       function renderStageResult(data) {
         const reportProject = projectId;
         const reportRules = config.rulesYaml;
@@ -566,11 +725,29 @@
         if (data.verdict) {
           html += `<p style="margin:8px 0;"><b>投板结论：${escHtml(data.verdict)}</b> — ${escHtml(data.verdictReason)}</p>`;
         }
+        html += coverageHtml(data);
         const items = data.findings || [];
+        const targets = [];
+        if (data.stage === 'signoff' && data.evidence) {
+          const drcLabel = n => Number.isInteger(n) ? n + ' 项' : '缺少结果';
+          html += '<p>原理图 DRC ' + drcLabel(data.evidence.schDrcCount) +
+            ' · PCB DRC ' + drcLabel(data.evidence.pcbDrcCount) + '</p>';
+          const differences = items.filter(f => /^(consistency_(bom|pcb)_|signoff_bom_missing_designator$)/.test(f.rule_id)).length;
+          html += '<h2 class="section-heading">网表、BOM、PCB 三方核对</h2><p>' +
+            (data.evidence.pcb && data.evidence.bom ? '已核对三份输入，发现 ' + differences + ' 项差异。' : '输入不完整，请补齐 BOM 与 PCB 快照后重新签核。') + '</p>';
+        }
         if (items.length) {
           html += `<div style="margin-top:10px;">`;
-          for (const f of items) {
-            const cls = f.ignored ? 'warning ignored' : f.severity;
+          for (const [rowIndex, f] of items.entries()) {
+            const cls = f.ignored ? 'warning ignored' : (f.severity === 'error' ? 'error' : 'warning');
+            const missingOnPcb = ['consistency_pcb_missing_pad', 'consistency_pcb_missing_designator'].includes(f.rule_id);
+            const pcb = !missingOnPcb && (f.stage === 'placement' || (f.stage === 'signoff' && f.source === 'drc') ||
+              /^consistency_pcb_/.test(f.rule_id) || f.rule_id === 'consistency_bom_extra_designator');
+            const links = findingTargets(f).map(target => {
+              const i = targets.push({ ...target, pcb, rowIndex }) - 1;
+              return '<button class="mini-btn" data-locate="' + i + '">定位' + (pcb ? ' PCB ' : '原理图 ') +
+                escHtml(target.ref + (target.pin ? '.' + target.pin : '')) + '</button>';
+            }).join('');
             const icon = f.severity === 'error' ? '🔴' : (f.ignored ? '⚪' : '🟡');
             html += `<div class="finding ${cls}">
               <div class="finding-head">
@@ -578,11 +755,12 @@
                 ${(f.ignorable && !f.ignored) ? `<button class="mini-btn" data-ignore="${escHtml(f.finding_key)}">确认忽略</button>` : (f.ignored ? '<span style="font-size:11px;color:var(--muted);">已人工忽略</span>' : '')}
               </div>
               <div class="finding-meta">预期：${escHtml(f.expected)} ｜ 实际：${escHtml(f.actual)}<br/>建议：${escHtml(f.hint)}</div>
+              ${links ? '<div class="locate-row">' + links + '</div><div class="sub" role="status" id="locateStatus' + rowIndex + '"></div>' : ''}
             </div>`;
           }
           html += `</div>`;
         } else {
-          html += `<p style="margin-top:10px;color:var(--green);">全部检查项均通过，未发现异常！</p>`;
+          html += `<p style="margin-top:10px;color:var(--green);">本次已执行的检查未发现异常。</p>`;
         }
         if (data.optimization && data.optimization.groups && data.optimization.groups.length) {
           html += `<div style="margin-top:10px;"><b>📐 引脚分配优化评估：</b>`;
@@ -600,6 +778,20 @@
         }
         resultArea.innerHTML = html;
 
+        resultArea.querySelectorAll('[data-locate]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (locating || collecting) return;
+            locating = true;
+            const target = targets[Number(btn.getAttribute('data-locate'))];
+            const status = el('locateStatus' + target.rowIndex);
+            status.textContent = '正在查找位号…';
+            try {
+              status.textContent = await locateTarget(target, reportProject, data);
+            } catch (error) {
+              status.textContent = String(error.message || error);
+            } finally { locating = false; }
+          });
+        });
         resultArea.querySelectorAll('[data-ignore]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const key = btn.getAttribute('data-ignore');
@@ -618,6 +810,8 @@
       }
 
       async function runAction(mode) {
+        if (collecting || locating) return;
+        collecting = true;
         lastMode = mode;
         lastReportData = null;
         const buttons = document.querySelectorAll('.action-btn');
@@ -681,9 +875,94 @@
         } catch (err) {
           resultArea.innerHTML = `<div style="color:var(--red);"><b>执行失败：</b>${escHtml(err && err.message ? err.message : String(err))}</div>`;
         } finally {
+          collecting = false;
           buttons.forEach((b) => (b.disabled = false));
         }
       }
+
+      async function generateDraft() {
+        if (collecting || locating) return;
+        collecting = true;
+        const panel = el('draftPanel');
+        const status = el('draftStatus');
+        try {
+          await loadProjectState();
+          const id = projectId;
+          draft = null;
+          el('draftPreview').value = '';
+          el('draftContent').classList.add('hidden');
+          panel.classList.remove('hidden');
+          status.textContent = '正在读取当前设计并提取规则…';
+          if (!id) throw new Error('请先打开具有工程 ID 的设计。');
+          const snap = await collectEdaSnapshot(true, false, false);
+          if (id !== await activeProjectId()) throw new Error('工程已切换，请重新生成草稿。');
+          let resp;
+          try {
+            resp = await fetch(config.bridgeUrl.replace(/\/$/, '') + '/api/draft-rules', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ netlist: snap.netlist, bomCsv: snap.bomCsv }),
+            });
+          } catch (error) {
+            throw new Error('未连接到规则引擎，请启动 pineye serve 后重试。');
+          }
+          const body = await resp.json();
+          if (!resp.ok || !body.ok || typeof body.rulesYaml !== 'string' || !body.rulesYaml.trim()) {
+            throw new Error(body.error || '引擎没有返回规则草稿，请检查 Bridge 版本。');
+          }
+          if (id !== await activeProjectId() || id !== projectId) throw new Error('工程已切换，请重新生成草稿。');
+          draft = { id, yaml: body.rulesYaml, replaceText: null };
+          el('draftPreview').value = draft.yaml;
+          el('btnLoadDraft').textContent = '载入配置编辑框';
+          el('draftContent').classList.remove('hidden');
+          status.textContent = '草稿含 ' + body.summary.connections + ' 条连接规则、' + body.summary.bom_rules +
+            ' 条 BOM 规则。当前工程的已保存规则继续生效。';
+        } catch (error) {
+          status.textContent = String(error.message || error);
+        } finally { collecting = false; }
+      }
+
+      async function currentDraft() {
+        const candidate = draft;
+        if (candidate && candidate.id === await activeProjectId() && candidate === draft) return candidate;
+        draft = null;
+        el('draftPreview').value = '';
+        el('draftContent').classList.add('hidden');
+        el('draftStatus').textContent = '工程已切换，请为当前工程重新生成草稿。';
+        return null;
+      }
+
+      el('btnDraftRules').addEventListener('click', generateDraft);
+      el('btnCopyDraft').addEventListener('click', async () => {
+        const current = await currentDraft();
+        if (!current) return;
+        try {
+          await navigator.clipboard.writeText(current.yaml);
+          el('draftStatus').textContent = '规则草稿已复制。';
+        } catch (error) {
+          el('draftPreview').focus();
+          el('draftPreview').select();
+          el('draftStatus').textContent = '已选中草稿，请使用系统复制快捷键。';
+        }
+      });
+      el('btnLoadDraft').addEventListener('click', async () => {
+        const current = await currentDraft();
+        if (!current) return;
+        const box = el('cfgRulesYaml');
+        const status = el('draftStatus');
+        el('settingsPanel').classList.remove('hidden');
+        if (box.value && box.value !== current.yaml && current.replaceText !== box.value) {
+          current.replaceText = box.value;
+          el('btnLoadDraft').textContent = '确认替换编辑框内容';
+          status.textContent = '编辑框已有规则。请先复制需要保留的内容，再确认替换。';
+          return;
+        }
+        box.value = current.yaml;
+        current.replaceText = null;
+        el('btnLoadDraft').textContent = '载入配置编辑框';
+        status.textContent = '草稿已载入。请核对 YAML，再点击「保存配置」应用到当前工程。';
+        box.focus();
+      });
 
       document.querySelectorAll('.action-btn').forEach((btn) => {
         btn.addEventListener('click', () => void runAction(btn.getAttribute('data-action')));
@@ -730,8 +1009,8 @@
       });
 
       el('btnCopyPrompt').addEventListener('click', async () => {
-        if (!lastReportData) {
-          if (typeof eda !== 'undefined') eda.sys_Message.showToastMessage('请先运行一次检查再复制上下文', 'info', 2);
+        if (!lastReportData || !projectId || projectId !== await activeProjectId()) {
+          if (typeof eda !== 'undefined') eda.sys_Message.showToastMessage('请先在当前工程运行一次复核，再复制上下文', 'info', 2);
           return;
         }
         const prompt = '请基于以下全视之眼 (PinEye) 从嘉立创 EDA 导出的复核结果，帮我分析风险并给出具体修改建议：\n\n' +
