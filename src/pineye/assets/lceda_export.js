@@ -58,6 +58,12 @@ if (epro2Path) {
 
 await eda.dmt_Project.waitForReady().catch(() => false);
 const projectInfo = await eda.dmt_Project.getCurrentProjectInfo();
+let edaVersion = null;
+try {
+  edaVersion = await eda.sys_Environment?.getEditorCurrentVersion?.() || null;
+} catch {
+  // Older clients may omit the environment API.
+}
 
 const pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
 if (!pages || pages.length === 0) {
@@ -183,6 +189,7 @@ if (inlineReturn) {
   const bomBase64 = uint8ToBase64(bomBytes);
   return {
     projectName: projectInfo ? projectInfo.friendlyName : (importedInfo ? importedInfo.friendlyName : ''),
+    edaVersion,
     projectUuid: projectInfo ? projectInfo.uuid : '',
     pagesCount: pages.length,
     pcbExported,
@@ -213,6 +220,7 @@ if (includePcb && pcbSnapshot) {
 
 return {
   projectName: projectInfo ? projectInfo.friendlyName : (importedInfo ? importedInfo.friendlyName : ''),
+  edaVersion,
   projectUuid: projectInfo ? projectInfo.uuid : '',
   pagesCount: pages.length,
   schDrc, pcbDrc,

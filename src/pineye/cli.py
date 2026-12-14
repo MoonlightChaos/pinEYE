@@ -7,11 +7,16 @@ import json
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from pineye import __version__
 from pineye.checker import run_checks
 from pineye.cost import analyze_bom_cost
+from pineye.consistency import compare_enets
+from pineye.diff import compare_snapshots, render_diff
+from pineye.intent import draft_rules, rule_coverage
+from pineye.snapshots import FILES, MANIFEST, evidence_source, verify_inputs, verify_snapshot
 from pineye.exporter import (
     ExportArtifacts,
     ExportError,
@@ -30,13 +35,14 @@ from pineye.parsers import parse_bom_csv, parse_netlist_json
 from pineye.reporter import (
     cost_report_to_dict,
     render_cost_markdown,
+    render_coverage,
     render_markdown_report,
     render_optimization_markdown,
     render_stage_review_markdown,
     stage_review_to_dict,
 )
 from pineye.rules import RuleSchemaError, load_rules
-from pineye.scoring import pre_fab_signoff, review_placement, review_schematic
+from pineye.scoring import StageReviewResult, apply_ignores_and_score, pre_fab_signoff, review_placement, review_schematic
 
 EXIT_PASS = 0
 EXIT_CHECK_FAILED = 1
@@ -44,6 +50,7 @@ EXIT_RUNTIME_ERROR = 2
 
 
 def _add_eda_source_args(parser: argparse.ArgumentParser, allow_pcb: bool = False) -> None:
+    parser.add_argument("--snapshot", help="使用快照目录，自动校验已有清单")
     parser.add_argument("--project", help="工程路径（.epro2 文件或 .eprj3 目录）")
     parser.add_argument("--live", action="store_true", help="直连当前已打开的嘉立创 EDA 窗口")
     parser.add_argument("--session", help="指定要直连的 EDA 会话 ID（隐含 --live）")
@@ -86,10 +93,40 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # check (V1 严格规则)
     p_check = sub.add_parser("check", help="离线读取网表、BOM 与规则文件执行严格规则校验（CI 友好）")
-    p_check.add_argument("--netlist", required=True, help="JLCEDA / EasyEDA JSON 网表路径")
-    p_check.add_argument("--bom", required=True, help="BOM CSV/TSV 文件路径")
+    p_check.add_argument("--snapshot", help="网表与 BOM 快照目录")
+    p_check.add_argument("--netlist", help="JLCEDA / EasyEDA JSON 网表路径")
+    p_check.add_argument("--bom", help="BOM CSV/TSV 文件路径")
     p_check.add_argument("--rules", required=True, help="PinEye YAML 规则文件路径")
     p_check.add_argument("--report", help="可选：Markdown 报告输出路径（不指定则打印到 stdout）")
+
+    draft = sub.add_parser("draft-rules", help="从已知基准网表和 BOM 生成待审核 YAML")
+    _add_eda_source_args(draft)
+    draft.add_argument("--net", action="append", help="仅保护指定网络，可重复")
+    draft.add_argument("--part", action="append", help="仅保护指定位号，可重复")
+    draft.add_argument("--name", default="", help="草稿工程名称")
+    draft.add_argument("--out", dest="report", help="写入新的 YAML 文件，默认输出到终端")
+
+    coverage = sub.add_parser("coverage", help="列出显式规则覆盖率及未受保护的接口网络")
+    _add_eda_source_args(coverage)
+    coverage.add_argument("--rules", required=True)
+    coverage.add_argument("--report")
+    coverage.add_argument("--json", action="store_true")
+
+    compare = sub.add_parser("diff", help="比较两个快照中的改网、换料、贴装和焊盘差异")
+    compare.add_argument("--before", required=True)
+    compare.add_argument("--after", required=True)
+    compare.add_argument("--fail-on-change", action="store_true", help="发现变化时返回 1")
+    compare.add_argument("--report")
+    compare.add_argument("--json", action="store_true")
+
+    verify = sub.add_parser("verify-snapshot", help="核对清单和同批快照文件的 SHA-256")
+    verify.add_argument("directory")
+
+    enet = sub.add_parser("check-enet", help="直接比对原理图和 PCB 的两份 .enet 网表")
+    enet.add_argument("--netlist", required=True, help="原理图 .enet")
+    enet.add_argument("--pcb-netlist", required=True, help="PCB .enet")
+    enet.add_argument("--report")
+    enet.add_argument("--json", action="store_true")
 
     # run (V1 一键)
     p_run = sub.add_parser("run", help="一键在临时副本或已打开 EDA 窗口导出并执行严格规则校验")
@@ -129,6 +166,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # 按钮 3：signoff
     p_so = sub.add_parser("signoff", help="按钮 3【投板前确认】：综合原理图/BOM/布局/DRC 签核与投板建议")
+    p_so.add_argument("--include-drc", action="store_true", help="从工程或会话一次取得同批布局及两端 DRC")
+    p_so.add_argument("--require-go", action="store_true", help="CI 严格模式，黄灯也返回 1")
     p_so.add_argument("--sch-drc", help="本版原理图的详细 DRC JSON 文件")
     p_so.add_argument("--pcb-drc", help="本版 PCB 的详细 DRC JSON 文件")
     _add_eda_source_args(p_so, allow_pcb=True)
@@ -186,12 +225,12 @@ def _cmd_check(
     report_path: str | None,
 ) -> int:
     rules = load_rules(rules_path)
-    if not (rules.connections or rules.isolated_nets or rules.bom_rules):
-        raise RuleSchemaError("check 至少需要一条连接、隔离或 BOM 规则")
+    if not (rules.connections or rules.isolated_nets or rules.bom_rules or rules.power_domains):
+        raise RuleSchemaError("check 至少需要一条连接、隔离、供电或 BOM 规则")
     netlist = parse_netlist_json(netlist_path)
     bom_entries = parse_bom_csv(bom_path)
     report = run_checks(rules, netlist, bom_entries)
-    markdown = render_markdown_report(report)
+    markdown = render_markdown_report(report, rule_coverage(netlist, bom_entries, rules))
     _write_or_print_report(markdown, report_path)
     return EXIT_PASS if report.failed == 0 else EXIT_CHECK_FAILED
 
@@ -264,9 +303,55 @@ def _load_stage_inputs(args: argparse.Namespace, need_bom: bool, need_pcb: bool)
         raise ExportError("离线模式下缺少 --pcb 参数")
 
     netlist = parse_netlist_json(net_arg)
-    bom = parse_bom_csv(bom_arg) if bom_arg else {}
+    bom = parse_bom_csv(bom_arg) if need_bom else {}
     pcb = json.loads(Path(pcb_arg).read_text(encoding="utf-8")) if pcb_arg else None
     return netlist, bom, pcb
+
+
+def _offline_inputs(args: argparse.Namespace) -> dict | None:
+    """解析目录简写，或核对用户显式给出的离线文件。"""
+    folder = getattr(args, "snapshot", None)
+    use_eda = any(getattr(args, key, None) for key in ("project", "live", "session"))
+    if folder:
+        if use_eda or any(getattr(args, key, None) for key in FILES):
+            raise ValueError("--snapshot 不能与独立文件、工程或活动会话混用")
+        for key, name in FILES.items():
+            path = Path(folder) / name
+            if hasattr(args, key) and (key in ("netlist", "bom") or path.is_file()):
+                setattr(args, key, str(path))
+    if args.command == "check" and not (args.netlist and args.bom):
+        raise ValueError("check 需要 --snapshot 或 --netlist 与 --bom")
+    if args.command == "signoff":
+        if args.include_drc and not use_eda:
+            raise ValueError("--include-drc 需要指定工程或活动会话")
+        if use_eda and (args.sch_drc or args.pcb_drc):
+            raise ValueError("工程签核请用 --include-drc，外部 DRC 请配合同批离线快照")
+    return verify_inputs({key: getattr(args, key, None) for key in FILES})
+
+
+def _signoff(args: argparse.Namespace, rules, ignores, manifest):
+    if args.include_drc:
+        with tempfile.TemporaryDirectory(prefix="pineye_signoff_") as out:
+            _acquire_eda_artifacts(project=args.project, live=args.live, session=args.session,
+                                   out_dir=out, lceda_bin=args.lceda_bin, include_pcb=True, include_drc=True)
+            offline = argparse.Namespace(**vars(args))
+            offline.project, offline.live, offline.session = None, False, None
+            offline.snapshot, offline.include_drc = out, False
+            return _signoff(offline, rules, ignores, _offline_inputs(offline))
+    has_pcb_source = bool(args.pcb or args.project or args.live or args.session)
+    netlist, bom, pcb_data = _load_stage_inputs(args, need_bom=True, need_pcb=has_pcb_source)
+    result = pre_fab_signoff(
+        netlist, bom, pcb_layout=pcb_data, rules=rules, ignores=ignores,
+        sch_drc=json.loads(Path(args.sch_drc).read_text(encoding="utf-8")) if args.sch_drc else None,
+        pcb_drc=json.loads(Path(args.pcb_drc).read_text(encoding="utf-8")) if args.pcb_drc else None,
+    )
+    source = evidence_source(manifest, session=not args.netlist)
+    return replace(result, evidence={**result.evidence, "snapshot": source})
+
+
+def _emit(args: argparse.Namespace, data: dict, markdown: str) -> None:
+    text = json.dumps(data, ensure_ascii=False, indent=2) if args.json else markdown
+    _write_or_print_report(text, args.report)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -275,12 +360,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        manifest = _offline_inputs(args) if hasattr(args, "snapshot") else None
         if getattr(args, "report", None):
             inputs = [
                 Path(value)
                 for key, value in vars(args).items()
-                if key in {"project", "rules", "netlist", "bom", "pcb", "ignores", "sch_drc", "pcb_drc"} and value is not None
+                if key in {"project", "rules", "netlist", "bom", "pcb", "ignores", "sch_drc", "pcb_drc", "pcb_netlist"} and value is not None
             ]
+            folders = {Path(value).parent for key, value in vars(args).items() if key in FILES and value}
+            if args.command == "diff":
+                folders.update([Path(args.before), Path(args.after)])
+            for folder in folders:
+                inputs.extend(folder / name for name in (*FILES.values(), MANIFEST))
             if getattr(args, "live", False) or getattr(args, "session", None):
                 session = select_live_session(args.lceda_bin, args.session)
                 args.session = session.session_id
@@ -290,10 +381,48 @@ def main(argv: list[str] | None = None) -> int:
                 inputs.append(project_source(Path(args.project)))
             if getattr(args, "export_dir", None):
                 export_dir = Path(args.export_dir)
-                inputs.extend(export_dir / name for name in ("netlist.json", "bom.csv", "pcb_layout.json"))
+                inputs.extend(export_dir / name for name in (*FILES.values(), MANIFEST))
                 if Path(args.report).resolve() == export_dir.resolve():
                     raise ExportError("报告路径与导出目录相同")
             protect_output(Path(args.report), inputs)
+
+        if args.command == "verify-snapshot":
+            data = verify_snapshot(Path(args.directory))
+            print(f"快照清单校验通过，已核对 {len(data['files'])} 个文件。")
+            return EXIT_PASS
+
+        if args.command == "diff":
+            for folder in (Path(args.before), Path(args.after)):
+                verify_snapshot(folder, required=False)
+            data = compare_snapshots(Path(args.before), Path(args.after))
+            _emit(args, data, render_diff(data))
+            return EXIT_CHECK_FAILED if args.fail_on_change and data["changes"] else EXIT_PASS
+
+        if args.command == "check-enet":
+            schematic = parse_netlist_json(args.netlist)
+            board = parse_netlist_json(args.pcb_netlist, pcb=True)
+            if Path(args.netlist).samefile(args.pcb_netlist):
+                raise ValueError("请分别提供原理图和 PCB 网表")
+            findings, summary = apply_ignores_and_score(compare_enets(schematic, board))
+            result = StageReviewResult("enet", schematic.project_id or "NET", summary, findings)
+            _emit(args, stage_review_to_dict(result), render_stage_review_markdown(result))
+            return EXIT_CHECK_FAILED if summary.error_count else EXIT_PASS
+
+        if args.command in ("draft-rules", "coverage"):
+            netlist, bom, _ = _load_stage_inputs(args, need_bom=True, need_pcb=False)
+            if args.command == "coverage":
+                data = rule_coverage(netlist, bom, load_rules(args.rules))
+                _emit(args, data, render_coverage(data))
+            else:
+                draft = draft_rules(netlist, bom, nets=args.net, parts=args.part, project=args.name)
+                if args.report:
+                    out = Path(args.report)
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    with out.open("x", encoding="utf-8") as file:
+                        file.write(draft["rulesYaml"])
+                else:
+                    sys.stdout.write(draft["rulesYaml"])
+            return EXIT_PASS
 
         if args.command == "sessions":
             sessions = list_live_sessions(args.lceda_bin)
@@ -330,7 +459,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"connections={len(rules.connections)}, "
                 f"isolated_nets={len(rules.isolated_nets)}, "
                 f"bom_rules={len(rules.bom_rules)}, "
-                f"pinmux_constraints={len(rules.pinmux_constraints)}"
+                f"pinmux_constraints={len(rules.pinmux_constraints)}, "
+                f"power_domains={len(rules.power_domains)}, io_levels={len(rules.io_levels)}"
             )
             return EXIT_PASS
 
@@ -356,6 +486,7 @@ def main(argv: list[str] | None = None) -> int:
                         "pcbLayout": str(artifacts.pcb_layout_path) if artifacts.pcb_layout_path else None,
                         "schDrc": str(artifacts.sch_drc_path) if artifacts.sch_drc_path else None,
                         "pcbDrc": str(artifacts.pcb_drc_path) if artifacts.pcb_drc_path else None,
+                        "manifest": str(artifacts.netlist_path.parent / MANIFEST),
                         "sourceSha256": artifacts.source_sha256_after,
                     },
                     ensure_ascii=False,
@@ -392,9 +523,9 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "optimize-pins":
             rules = load_rules(args.rules)
-            netlist, _, pcb_data = _load_stage_inputs(args, need_bom=False, need_pcb=True)
+            netlist, bom, pcb_data = _load_stage_inputs(args, need_bom=bool(args.bom), need_pcb=True)
             assert pcb_data is not None
-            opt_report = explore_pin_optimizations(rules, netlist, pcb_data)
+            opt_report = explore_pin_optimizations(rules, netlist, pcb_data, bom)
             markdown = render_optimization_markdown(opt_report)
             _write_or_print_report(markdown, args.report)
             return EXIT_PASS
@@ -410,20 +541,10 @@ def main(argv: list[str] | None = None) -> int:
                 assert pcb_data is not None
                 res = review_placement(netlist, pcb_data, rules=rules, ignores=ignores)
             else:
-                has_pcb_source = bool(args.pcb or args.project or args.live or args.session)
-                netlist, bom, pcb_data = _load_stage_inputs(args, need_bom=True, need_pcb=has_pcb_source)
-                res = pre_fab_signoff(
-                    netlist, bom, pcb_layout=pcb_data, rules=rules, ignores=ignores,
-                    sch_drc=json.loads(Path(args.sch_drc).read_text(encoding="utf-8")) if args.sch_drc else None,
-                    pcb_drc=json.loads(Path(args.pcb_drc).read_text(encoding="utf-8")) if args.pcb_drc else None,
-                )
-
-            output_text = (
-                json.dumps(stage_review_to_dict(res), ensure_ascii=False, indent=2)
-                if args.json
-                else render_stage_review_markdown(res)
-            )
-            _write_or_print_report(output_text, args.report)
+                res = _signoff(args, rules, ignores, manifest)
+            _emit(args, stage_review_to_dict(res), render_stage_review_markdown(res))
+            if args.command == "signoff" and args.require_go and res.verdict != "GO":
+                return EXIT_CHECK_FAILED
             return EXIT_PASS if res.summary.error_count == 0 else EXIT_CHECK_FAILED
 
         if args.command == "optimize-cost":

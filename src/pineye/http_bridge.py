@@ -7,6 +7,7 @@ import tempfile
 import ipaddress
 from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ import yaml
 from pineye import __version__
 from pineye.ai_client import AIConfig, request_ai_advice
 from pineye.cost import analyze_bom_cost
+from pineye.intent import draft_rules
 from pineye.ignores import add_ignore, load_ignores
 from pineye.parsers import parse_bom_csv, parse_netlist_json
 from pineye.reporter import cost_report_to_dict, stage_review_to_dict
@@ -73,6 +75,13 @@ def handle_api_request(path: str, body: dict[str, Any], default_ignores_path: Pa
         updated = add_ignore(target_path, key, reason=str(body.get("reason") or "EDA 插件面板人工确认忽略"))
         return {"ok": True, "ignores": updated}
 
+    if path == "/api/draft-rules":
+        inputs = {key: body.get(key) for key in ("netlist", "bomCsv", "bom")}
+        netlist, bom_entries, *_ = _parse_inline_inputs(inputs)
+        if not bom_entries:
+            raise ValueError("生成规则需要提供 BOM")
+        return {"ok": True, **draft_rules(netlist, bom_entries)}
+
     netlist, bom_entries, pcb_layout, rules, inline_ignores = _parse_inline_inputs(body)
     if path in ("/api/optimize-cost", "/api/pre-fab-signoff", "/api/review-schematic") and not bom_entries:
         raise ValueError("缺少包含器件明细的 BOM")
@@ -122,6 +131,7 @@ def handle_api_request(path: str, body: dict[str, Any], default_ignores_path: Pa
             sch_drc=body.get("schDrc"),
             pcb_drc=body.get("pcbDrc"),
         )
+        res = replace(res, evidence={**res.evidence, "snapshot": "工作台请求（未附快照清单）"})
         out = stage_review_to_dict(res)
         if ai_cfg.enabled:
             prompt = f"请根据以下投板前综合评审结果给出简洁风险总结与投板建议：\n{out['markdown'][:4000]}"

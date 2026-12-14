@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from pineye.reporter import (
     stage_review_to_dict,
 )
 from pineye.rules import load_rules
+from pineye.snapshots import FILES, evidence_source, verify_inputs
 from pineye.scoring import pre_fab_signoff, review_placement, review_schematic
 
 TOOLS_SCHEMA = [
@@ -66,6 +68,8 @@ TOOLS_SCHEMA = [
                 "session_id": {"type": "string"},
                 "netlist": {"type": "string"},
                 "bom": {"type": "string"},
+                "snapshot": {"type": "string", "description": "同批离线快照目录，自动读取已有的两端 DRC"},
+                "include_drc": {"type": "boolean", "description": "随 project 或 live 采集两端详细 DRC"},
                 "sch_drc": {"type": "array", "description": "原理图 DRC 明细"},
                 "pcb_drc": {"description": "PCB DRC 明细数组或包含 violations 的结果对象"},
                 "pcb": {"type": "string"},
@@ -104,7 +108,8 @@ TOOLS_SCHEMA = [
 ]
 
 
-def _load_inputs_from_args(args: dict[str, Any], need_bom: bool, need_pcb: bool) -> tuple[Any, dict, dict | None]:
+def _load_inputs_from_args(args: dict[str, Any], need_bom: bool, need_pcb: bool, *,
+                           signoff: bool = False) -> tuple[Any, dict, dict | None, dict]:
     live = args.get("live", False)
     if not isinstance(live, bool):
         raise ValueError("live 必须是布尔值")
@@ -119,6 +124,14 @@ def _load_inputs_from_args(args: dict[str, Any], need_bom: bool, need_pcb: bool)
     if sum((use_live, use_project, use_files)) != 1:
         raise ValueError("请选择一个数据来源：离线快照、project 工程或 live/session_id 活动会话")
 
+    drc = {key: args.get(key) for key in ("sch_drc", "pcb_drc")}
+    include_drc = args.get("include_drc", False)
+    if not isinstance(include_drc, bool):
+        raise ValueError("include_drc 必须是布尔值")
+    if include_drc and (use_files or not signoff):
+        raise ValueError("include_drc 仅适用于工程或活动会话签核")
+    if not use_files and any(value is not None for value in drc.values()):
+        raise ValueError("工程签核请用 include_drc 采集同批 DRC")
     if use_files:
         if not args.get("netlist"):
             raise ValueError("离线模式缺少 netlist")
@@ -126,23 +139,32 @@ def _load_inputs_from_args(args: dict[str, Any], need_bom: bool, need_pcb: bool)
             raise ValueError("离线模式缺少 bom")
         if need_pcb and not args.get("pcb"):
             raise ValueError("离线模式缺少 pcb")
+        manifest = verify_inputs({key: args.get(key) for key in ("netlist", "bom", "pcb")})
+        if signoff and (manifest or args.get('snapshot')):
+            folder = Path(args["netlist"]).parent
+            for key, supplied in drc.items():
+                path = folder / FILES[key]
+                expected = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+                if supplied is not None and supplied != expected:
+                    raise ValueError(f"{path.name} 与快照清单批次不符")
+                drc[key] = expected
         netlist = parse_netlist_json(args["netlist"])
         bom = parse_bom_csv(args["bom"]) if args.get("bom") else {}
         pcb = json.loads(Path(args["pcb"]).read_text(encoding="utf-8")) if args.get("pcb") else None
-        return netlist, bom, pcb
+        return netlist, bom, pcb, dict(drc, snapshot=evidence_source(manifest))
 
     with tempfile.TemporaryDirectory(prefix="pineye_mcp_") as tmp_dir:
         if use_live:
             artifacts = export_live_session(
                 out_dir=tmp_dir,
                 session_id=args.get("session_id"),
-                include_pcb=need_pcb,
+                include_pcb=need_pcb, include_drc=include_drc,
             )
         else:
             artifacts = export_project(
                 project_path=args["project"],
                 out_dir=tmp_dir,
-                include_pcb=need_pcb,
+                include_pcb=need_pcb, include_drc=include_drc,
             )
 
         netlist = parse_netlist_json(artifacts.netlist_path)
@@ -152,7 +174,13 @@ def _load_inputs_from_args(args: dict[str, Any], need_bom: bool, need_pcb: bool)
             if artifacts.pcb_layout_path
             else None
         )
-        return netlist, bom, pcb
+        if include_drc:
+            for key in drc:
+                path = getattr(artifacts, key + "_path")
+                if path is None:
+                    raise ValueError(f"缺少 {FILES[key]}，请重新采集")
+                drc[key] = json.loads(path.read_text(encoding="utf-8"))
+        return netlist, bom, pcb, dict(drc, snapshot=evidence_source(None, session=True))
 
 
 def handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -169,25 +197,35 @@ def handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
     ignores = load_ignores(args.get("ignores_file"))
 
     if name == "review_schematic":
-        netlist, bom, _ = _load_inputs_from_args(args, need_bom=True, need_pcb=False)
+        netlist, bom, _, _ = _load_inputs_from_args(args, need_bom=True, need_pcb=False)
         res = review_schematic(netlist, bom, rules=rules, ignores=ignores)
         return stage_review_to_dict(res)
 
     if name == "review_placement":
-        netlist, _, pcb = _load_inputs_from_args(args, need_bom=False, need_pcb=True)
+        netlist, _, pcb, _ = _load_inputs_from_args(args, need_bom=False, need_pcb=True)
         assert pcb is not None
         res = review_placement(netlist, pcb, rules=rules, ignores=ignores)
         return stage_review_to_dict(res)
 
     if name == "pre_fab_signoff":
+        if "snapshot" in args:
+            if not isinstance(args["snapshot"], str) or not args["snapshot"].strip():
+                raise ValueError("snapshot 必须是非空路径")
+            if any(args.get(k) is not None for k in FILES) or any(args.get(k) for k in ("project", "live", "session_id")):
+                raise ValueError("请选择一个数据来源，snapshot 不能与其他输入混用")
+            folder = Path(args["snapshot"])
+            args = dict(args, netlist=str(folder / FILES["netlist"]), bom=str(folder / FILES["bom"]))
+            if (folder / FILES["pcb"]).is_file():
+                args["pcb"] = str(folder / FILES["pcb"])
         need_pcb = bool(args.get("pcb") or args.get("project") or args.get("live") or args.get("session_id"))
-        netlist, bom, pcb = _load_inputs_from_args(args, need_bom=True, need_pcb=need_pcb)
+        netlist, bom, pcb, evidence = _load_inputs_from_args(args, need_bom=True, need_pcb=need_pcb, signoff=True)
         res = pre_fab_signoff(netlist, bom, pcb_layout=pcb, rules=rules, ignores=ignores,
-                              sch_drc=args.get("sch_drc"), pcb_drc=args.get("pcb_drc"))
+                              sch_drc=evidence["sch_drc"], pcb_drc=evidence["pcb_drc"])
+        res = replace(res, evidence={**res.evidence, "snapshot": evidence["snapshot"]})
         return stage_review_to_dict(res)
 
     if name == "optimize_bom_cost":
-        netlist, bom, _ = _load_inputs_from_args(args, need_bom=True, need_pcb=False)
+        netlist, bom, _, _ = _load_inputs_from_args(args, need_bom=True, need_pcb=False)
         res = analyze_bom_cost(netlist, bom)
         return cost_report_to_dict(res)
 

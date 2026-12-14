@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pineye.optimizer import validate_pcb_layout
 from pineye.scoring import validate_drc_results
+from pineye.snapshots import MANIFEST, write_manifest
 
 
 class ExportError(RuntimeError):
@@ -182,7 +183,7 @@ def _stage_drc(stage: Path, value: dict) -> None:
 
 
 def _check_clean_output_dir(target_out: Path) -> None:
-    for name in _snapshot_names(True, True):
+    for name in [*_snapshot_names(True, True), MANIFEST]:
         path = target_out / name
         if path.exists() or path.is_symlink():
             raise ExportError(f"输出目录已有快照文件，请使用新目录: {path}")
@@ -335,7 +336,8 @@ def export_live_session(
 
         if include_drc:
             _stage_drc(stage, val)
-        _publish_staged_artifacts(stage, target_out, names)
+        write_manifest(stage, names, val, _detect_edition(resolved_bin), None)
+        _publish_staged_artifacts(stage, target_out, [*names, MANIFEST])
 
     return ExportArtifacts(
         netlist_path=target_out / "netlist.json",
@@ -456,7 +458,8 @@ def export_project(
                 raise ExportError("EDA 未确认 PCB 布局导出成功")
             validate_pcb_layout(json.loads((stage / "pcb_layout.json").read_text(encoding="utf-8")))
 
-        _publish_staged_artifacts(stage, target_out, names)
+        write_manifest(stage, names, val, _detect_edition(resolved_bin), fingerprint_after)
+        _publish_staged_artifacts(stage, target_out, [*names, MANIFEST])
 
     return ExportArtifacts(
         netlist_path=target_out / "netlist.json",
