@@ -218,7 +218,7 @@
   <div class="card hidden" id="settingsPanel">
     <div class="settings-grid">
       <div class="field">
-        <label>本地 PinEye Bridge 地址（运行 `pineye serve` 开启完整规则与 Pin 优化）</label>
+        <label>本地 PinEye Bridge 地址（运行 pineye serve --open 可同时打开复核工作台）</label>
         <input id="cfgBridgeUrl" type="text" value="http://127.0.0.1:18421" />
       </div>
       <div class="field">
@@ -396,6 +396,9 @@
             if (bomFile) out.bomCsv = await decodeBomText(bomFile);
             if (needDrc && eda.sch_Drc && eda.sch_Drc.check) {
               out.schDrc = await eda.sch_Drc.check(true, false, true).catch(() => null);
+              if (Array.isArray(out.schDrc) && out.schDrc.length === 0) {
+                out.schDrc = await eda.sch_Drc.check(true, false, true).catch(() => null);
+              }
             }
           }
           if (needPcb) {
@@ -724,6 +727,12 @@
         </div>`;
         if (data.verdict) {
           html += `<p style="margin:8px 0;"><b>投板结论：${escHtml(data.verdict)}</b> — ${escHtml(data.verdictReason)}</p>`;
+        }
+        const dims = data.dimensions;
+        if (dims && dims.health && dims.coverage && dims.evidence) {
+          html += '<p>工程健康度 ' + escHtml(String(dims.health.score)) + '/100 · 设计规则 ' +
+            escHtml(String(dims.coverage.ruleCount)) + ' 条 · 证据 ' + escHtml(String(dims.evidence.present)) +
+            '/' + escHtml(String(dims.evidence.total)) + '</p>';
         }
         html += coverageHtml(data);
         const items = data.findings || [];

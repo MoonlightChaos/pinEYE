@@ -3,7 +3,7 @@
   "uuid": "9c2e8f4a1b7d4e58a3c6d9102f84e1b7",
   "displayName": "PinEye 全视之眼 (EasyEDA Pro & 立创EDA)",
   "description": "核对原理图、BOM 与 PCB，定位问题引脚，生成规则草稿并查看覆盖率。Cross-check schematics, BOM and PCB, locate pins and review rule coverage before fabrication.",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "publisher": "MoonlightChaos",
   "engines": {
     "eda": "^3.2.0"
@@ -97,7 +97,7 @@
   },
   "files": {
     "/js/index.js": "6366c5ca265f60d1d120ebd0a4f94b9f",
-    "/iframe/panel.html": "4906fff57ba9c6dbe891bbce22840049",
+    "/iframe/panel.html": "927773c48a72c794c663978e64b104ce",
     "/images/logo.png": "898df9c6476a02436409098594bf9cfd"
   }
 }
