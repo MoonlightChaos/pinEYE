@@ -30,7 +30,8 @@ class TestSignoffBoundaries(unittest.TestCase):
         ignored = {item.finding_key: {} for item in first.findings}
         result = pre_fab_signoff(self.net, self.bom, ignores=ignored)
         self.assertEqual(result.verdict, "CONDITIONAL_GO")
-        self.assertEqual(result.summary.warning_count, 3)
+        self.assertEqual(result.summary.warning_count, 4)
+        self.assertEqual(result.dimensions["evidence"]["missing"], ["pcb", "schDrc", "pcbDrc"])
 
     def test_invalid_drc_and_failed_gate(self):
         for bad in ({}, {"violations": "invalid"}, [3]):

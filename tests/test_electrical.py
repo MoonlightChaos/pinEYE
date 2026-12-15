@@ -4,6 +4,7 @@ import copy
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
@@ -144,6 +145,7 @@ class TestElectricalRules(unittest.TestCase):
         comp["translator"] = {"props": {"Designator": "U3"}, "pinInfoMap": {
             "1": {"name": "VCCA", "net": "VH"}, "2": {"name": "A", "net": "PULSE_H"},
             "3": {"name": "VCCB", "net": "VLOGIC"}, "4": {"name": "B", "net": "PULSE_L"}}}
+        self.bom["U3"] = replace(self.bom["U1"], designator="U3", manufacturer_part="DEMO-SHIFTER")
         self.domain["pins"] = [self.domain["pins"][1], {"designator": "U3", "pin": "3", "min_v": 3, "max_v": 3.6}]
         self.doc["power_domains"].append({"id": "high", "net": "VH", "voltage": 5, "pins": [
             {"designator": des, "pin": "1", "min_v": 4.5, "max_v": 5.5} for des in ("U1", "U3")]})

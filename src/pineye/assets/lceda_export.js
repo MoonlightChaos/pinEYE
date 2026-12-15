@@ -126,6 +126,11 @@ try {
   if (!bomCsv) {
     throw new Error('Failed to export BOM csv');
   }
+  // A cold-opened document can initially return [] even for a known warning.
+  // Keep any positive result. Recheck a clean result after loading the netlist and BOM.
+  if (includeDrc && Array.isArray(schDrc) && schDrc.length === 0) {
+    schDrc = await eda.sch_Drc.check(true, false, true);
+  }
 
   if (includePcb && eda.dmt_Pcb && eda.dmt_Pcb.getAllPcbsInfo) {
     const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();

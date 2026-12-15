@@ -1,0 +1,9 @@
+# 主 BOM 在 ../pulse_link/baseline/bom.csv。tx-only 版本只装发射器。
+version: 1
+required: [U1]
+optional: [U2]
+variants:
+  full:
+    populate: [U2]
+  tx-only:
+    dnp: [U2]

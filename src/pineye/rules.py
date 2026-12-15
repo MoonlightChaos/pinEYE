@@ -61,6 +61,7 @@ class ConnectionRule:
     expected_net: str = ""
     forbid_nets: list[str] = field(default_factory=list)
     severity: SeverityType = "error"
+    require_populated: bool = True
 
 
 @dataclass(frozen=True)
@@ -351,7 +352,10 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
             raise RuleSchemaError(f"{ctx} 必须为对象")
         rid = _req_str(item, "id", ctx)
         name = _opt_str(item, "name") or rid
-        _check_keys(item, "id name from to via expected_net forbid_nets severity", ctx)
+        _check_keys(item, "id name from to via expected_net forbid_nets severity require_populated", ctx)
+        require_populated = item.get("require_populated", True)
+        if type(require_populated) is not bool:
+            raise RuleSchemaError(f"{ctx}.require_populated 必须为布尔值")
         source = _parse_endpoint(item.get("from"), f"{ctx}.from")
         target = _parse_endpoint(item.get("to"), f"{ctx}.to")
         via = _parse_via(item.get("via"), ctx)
@@ -369,6 +373,7 @@ def load_rules(path: str | Path) -> PinEyeRuleSet:
                 expected_net=expected_net,
                 forbid_nets=forbid_nets,
                 severity=_parse_severity(item, ctx),
+                require_populated=require_populated,
             )
         )
 

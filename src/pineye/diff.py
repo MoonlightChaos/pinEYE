@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pineye.models import NetlistData
 from pineye.optimizer import validate_pcb_layout
-from pineye.parsers import parse_bom_csv, parse_netlist_json
+from pineye.parsers import inclusion_flag, parse_bom_csv, parse_netlist_json
 
 
 def _net_endpoints(netlist: NetlistData) -> dict[str, frozenset[tuple[str, str]]]:
@@ -94,8 +94,10 @@ def compare_snapshots(before: Path, after: Path) -> dict:
 
     old_pcb, new_pcb = (root / "pcb_layout.json" for root in (before, after))
     pcb_compared = old_pcb.is_file() and new_pcb.is_file()
+    new = _pcb_pad_nets(new_pcb) if new_pcb.is_file() and (pcb_compared or renames) else None
     if pcb_compared:
-        old, new = _pcb_pad_nets(old_pcb), _pcb_pad_nets(new_pcb)
+        old = _pcb_pad_nets(old_pcb)
+        assert new is not None
         for key in old.keys() | new.keys():
             target = ".".join(key)
             if key not in old:
@@ -108,7 +110,24 @@ def compare_snapshots(before: Path, after: Path) -> dict:
 
     changes.sort(key=lambda item: (item["kind"], item["target"]))
     counts = dict(sorted(Counter(item["kind"] for item in changes).items()))
-    return {"changes": changes, "summary": {"total": len(changes), "counts": counts, "pcb_compared": pcb_compared}}
+    rename_sync = []
+    for before_name, after_name in sorted(renames.items()):
+        endpoints = sorted({(p.designator, p.number) for p in new_netlist.nets[after_name]
+                            if inclusion_flag(new_netlist.components[p.designator].convert_to_pcb) is not False})
+        pending = []
+        if new is not None:
+            for endpoint in endpoints:
+                actual = new.get(endpoint)
+                if actual != {after_name}:
+                    pending.append({"target": ".".join(endpoint), "expected": after_name,
+                                    "actual": sorted(actual) if actual is not None else None})
+        rename_sync.append({
+            "before": before_name, "after": after_name, "total": len(endpoints),
+            "matched": len(endpoints) - len(pending) if new is not None else None,
+            "unsynced": pending,
+        })
+    return {"changes": changes, "renameSync": rename_sync,
+            "summary": {"total": len(changes), "counts": counts, "pcb_compared": pcb_compared}}
 
 
 _LABELS = {
@@ -155,4 +174,17 @@ def render_diff(report: dict) -> str:
             cells = [_kind_label(item["kind"]), _table_value(item["target"]),
                      _table_value(item["before"]), _table_value(item["after"])]
             lines.append("| " + " | ".join(cells) + " |")
+    for item in report.get("renameSync", []):
+        name = _table_value(item["after"])
+        if item["matched"] is None:
+            lines.extend(["", f"改名后的 {name} 缺少新版 PCB，待核对 {item['total']} 个端点。"])
+        elif item["total"] == 0:
+            lines.extend(["", f"改名后的 {name} 没有需要上板的端点。"])
+        else:
+            lines.extend(["", f"改名后的 {name} 在新版 PCB 已同步 **{item['matched']}/{item['total']}** 个端点。"])
+            if item["unsynced"]:
+                lines.append("")
+            for pad in item["unsynced"]:
+                actual = "、".join(_table_value(n) for n in pad["actual"]) if pad["actual"] is not None else "缺少焊盘"
+                lines.append(f"- {_table_value(pad['target'])} 应为 {name}，PCB 实际为 {actual}。")
     return "\n".join(lines) + "\n"

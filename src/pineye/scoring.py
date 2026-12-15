@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import json
 from typing import Any, Literal
 
 from pineye.checker import run_checks
@@ -47,6 +48,7 @@ class StageReviewResult:
     ai_summary: str = ""
     coverage: dict | None = None
     evidence: dict | None = None
+    dimensions: dict | None = None
 
 
 def apply_ignores_and_score(
@@ -118,7 +120,7 @@ def _convert_rule_findings(
     return items
 
 
-def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
+def _convert_sch_drc(sch_drc: list[Any] | None, project: str = "") -> list[ReviewFinding]:
     if sch_drc is None:
         return []
     if not isinstance(sch_drc, list):
@@ -126,6 +128,7 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
     items: list[ReviewFinding] = []
     for idx, err in enumerate(sch_drc):
         refs = []
+        locations = []
         if isinstance(err, str):
             msg = err
             sev = "error"
@@ -137,13 +140,23 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
             if isinstance(primitives, list):
                 refs = sorted({str(item["name"]).split("(")[0].strip() for item in primitives
                                if isinstance(item, dict) and item.get("name")})
-            msg = str(err.get("message") or err.get("msg") or err.get("errorMessage") or err)
+                for obj in primitives:
+                    if not isinstance(obj, dict):
+                        continue
+                    # 页、图元 ID 和位号一起参与指纹；数组重排不影响人工确认。
+                    loc = {key: obj[key] for key in ("sheet", "primitiveId", "name", "pin", "pinNumber")
+                           if obj.get(key) is not None and obj.get(key) != ""}
+                    if any(k in loc for k in ("primitiveId", "name")):
+                        locations.append(json.dumps(loc, sort_keys=True, ensure_ascii=False))
             code = str(err.get("rule") or err.get("code") or f"sch_drc_{idx}")
+            msg = str(err.get("message") or err.get("msg") or err.get("errorMessage") or err.get("description") or
+                      (f"{code} · {', '.join(refs)}" if refs else json.dumps(err, sort_keys=True, ensure_ascii=False)))
         else:
             raise ValueError("DRC 违规条目格式错误")
         items.append(
             ReviewFinding(
-                finding_key=make_finding_key(code, "SCH_DRC", "-", msg),
+                finding_key=make_finding_key(code, project, "SCH_DRC",
+                                             json.dumps([msg, sorted(locations)], ensure_ascii=False)),
                 rule_id=code,
                 title="嘉立创 EDA 原理图 ERC/DRC 告警",
                 stage="schematic",
@@ -154,7 +167,7 @@ def _convert_sch_drc(sch_drc: list[Any] | None) -> list[ReviewFinding]:
                 expected="通过原理图电气规则检查",
                 actual=msg,
                 hint="来自官方 SCH_Drc 检查结果。",
-                ignorable=(sev == "warning"),
+                ignorable=(sev == "warning" and bool(locations)),
             )
         )
     return items
@@ -234,7 +247,7 @@ def review_schematic(
     if rules is not None:
         raw.extend(_convert_rule_findings(rules, netlist, bom_entries))
     raw.extend(run_schematic_heuristics(netlist, bom_entries))
-    raw.extend(_convert_sch_drc(sch_drc))
+    raw.extend(_convert_sch_drc(sch_drc, netlist.project_id))
 
     findings, summary = apply_ignores_and_score(raw, ignores)
     proj = rules.project if rules else (netlist.project_id or "SchematicProject")
@@ -304,13 +317,14 @@ def pre_fab_signoff(
     ignores: dict[str, dict[str, Any]] | None = None,
     sch_drc: list[Any] | None = None,
     pcb_drc: dict[str, Any] | list[Any] | None = None,
+    extra_findings: list[ReviewFinding] | None = None,
 ) -> StageReviewResult:
     """按钮 3：投板前综合确认（汇总原理图 + 布局 + BOM 完整性 + DRC 并给出是否可投板建议）。"""
-    raw: list[ReviewFinding] = []
+    raw: list[ReviewFinding] = list(extra_findings or [])
     if rules is not None:
         raw.extend(_convert_rule_findings(rules, netlist, bom_entries))
     raw.extend(run_schematic_heuristics(netlist, bom_entries))
-    sch_findings = _convert_sch_drc(sch_drc)
+    sch_findings = _convert_sch_drc(sch_drc, netlist.project_id)
     raw.extend(sch_findings)
 
     if not bom_entries:
@@ -374,7 +388,38 @@ def pre_fab_signoff(
                 )
             )
 
+    coverage = rule_coverage(netlist, bom_entries, rules)
+    rule_count = sum(len(group) for group in (rules.connections, rules.isolated_nets, rules.bom_rules,
+                                               rules.power_domains, rules.io_levels)) if rules else 0
+    if not rule_count:
+        raw.append(ReviewFinding(
+            finding_key=make_finding_key("signoff_no_intent_rules", "规则", "-", "missing"),
+            rule_id="signoff_no_intent_rules", title="缺少可执行的设计意图规则", stage="signoff",
+            source="rule", severity="warning", designator="规则", pin="-",
+            expected="提供经审核的连接、隔离、物料、供电或 IO 规则", actual="本次执行 0 条设计意图规则",
+            hint="补充本版关键接口和器件的约束后重新签核。", ignorable=False,
+        ))
     findings, summary = apply_ignores_and_score(raw, ignores)
+    health_items = [item for item in findings if not (
+        item.stage == "signoff" and (
+            (item.source == "rule" and item.rule_id in {"signoff_missing_evidence", "signoff_no_intent_rules"})
+            or (item.source == "hardware" and item.rule_id in {
+                "fast_route_evidence", "pair_route_evidence", "decoupling_geometry_missing", "decoupling_return_review"
+            })
+        )
+    )]
+    health_errors = sum(item.severity == "error" for item in health_items)
+    health_warnings = sum(item.severity == "warning" and not item.ignored for item in health_items)
+    inputs = {"netlist": True, "bom": bool(bom_entries), "pcb": pcb_layout is not None,
+              "schDrc": sch_drc is not None, "pcbDrc": pcb_drc is not None}
+    present = sum(inputs.values())
+    dimensions = {
+        "health": {"score": max(0, 100 - 20 * health_errors - 5 * health_warnings),
+                   "errors": health_errors, "warnings": health_warnings},
+        "coverage": {"ruleCount": rule_count, **coverage},
+        "evidence": {"present": present, "total": len(inputs), "percent": 100 * present / len(inputs),
+                     "missing": [source for source, available in inputs.items() if not available]},
+    }
 
     if summary.light == "RED":
         verdict: SignoffVerdict = "NO_GO"
@@ -389,7 +434,7 @@ def pre_fab_signoff(
     proj = rules.project if rules else (netlist.project_id or "Project")
     return StageReviewResult(
         stage="signoff",
-        coverage=rule_coverage(netlist, bom_entries, rules),
+        coverage=coverage, dimensions=dimensions,
         evidence={"bom": bool(bom_entries), "pcb": pcb_layout is not None,
                   "schDrc": sch_drc is not None, "pcbDrc": pcb_drc is not None,
                   "schDrcCount": len(sch_findings) if sch_drc is not None else None,

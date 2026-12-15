@@ -90,6 +90,16 @@ def verify_inputs(paths: dict[str, str | Path | None]) -> dict | None:
     return data
 
 
+def review_identity(manifest: dict | None, layout: dict | None, project_id: str) -> str:
+    """临时打开 .epro2 时会产生新的工程 UUID，使用同名工程中可交叉核验的板卡 ID。"""
+    if manifest and manifest.get("sourceFingerprint") and manifest.get("project"):
+        board = (layout or {}).get("pcbUuid")
+        if board and board == manifest.get("boardId"):
+            key = [manifest.get("eda"), manifest["project"], board]
+            return "board-" + hashlib.sha256(json.dumps(key).encode()).hexdigest()
+    return project_id or (manifest or {}).get("projectId") or ""
+
+
 def evidence_source(manifest: dict | None, *, session: bool = False) -> str:
     if manifest:
         return f"已核验清单 · {manifest.get('project', '')} / {manifest.get('board', '')}"

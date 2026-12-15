@@ -158,6 +158,19 @@ def _check_hop(
 def _evaluate_connection_rule(
     rule: ConnectionRule, netlist: NetlistData, bom_entries: dict[str, BomEntry]
 ) -> list[CheckFinding]:
+    if rule.require_populated:
+        absent = []
+        for endpoint in (rule.source, rule.target):
+            problem = _population_problem(endpoint.designator, bom_entries, netlist)
+            if problem:
+                absent.append(CheckFinding(
+                    rule_id=rule.id, rule_name=rule.name, category="connection", status="FAIL",
+                    severity=rule.severity, designator=endpoint.designator, pin=_format_pin_label(endpoint),
+                    expected="功能连接的端点器件应贴装", actual=problem,
+                    hint="核对所选贴装版本及功能要求。仅检查裸板焊盘时可显式关闭端点贴装要求。",
+                ))
+        if absent:
+            return absent
     if not rule.via:
         return [_check_hop(rule, "", rule.source, rule.target, netlist, expected_net=rule.expected_net)]
 
@@ -299,6 +312,13 @@ def _resolve_bom_fields(
             return False, False, mpn, supplier_part, footprint
 
     return True, is_populated, mpn, supplier_part, footprint
+
+
+def _population_problem(designator: str, bom: dict[str, BomEntry], netlist: NetlistData) -> str:
+    exists, populated, *_ = _resolve_bom_fields(designator, bom, netlist)
+    if not exists:
+        return f"BOM 缺少功能端点 {designator}，无法确认贴装"
+    return "" if populated else f"功能端点 {designator} 标记为 DNP"
 
 
 def _evaluate_bom_rule(
@@ -447,7 +467,7 @@ def _evaluate_bom_rule(
     return findings
 
 
-def _electrical_checks(rules: PinEyeRuleSet, netlist: NetlistData) -> list[CheckFinding]:
+def _electrical_checks(rules: PinEyeRuleSet, netlist: NetlistData, bom: dict[str, BomEntry]) -> list[CheckFinding]:
     """按用户声明的供电、容限及逻辑阈值检查，电平转换器两侧分别声明。"""
     findings = []
     voltages = {domain.id: domain.voltage for domain in rules.power_domains}
@@ -457,7 +477,8 @@ def _electrical_checks(rules: PinEyeRuleSet, netlist: NetlistData) -> list[Check
         for supply in domain.pins:
             spec = supply.endpoint
             pin, error = _resolve_pin(netlist, spec)
-            valid = pin is not None and pin.net == domain.net and supply.min_v <= domain.voltage <= supply.max_v
+            error = error or _population_problem(spec.designator, bom, netlist)
+            valid = not error and pin is not None and pin.net == domain.net and supply.min_v <= domain.voltage <= supply.max_v
             if not valid:
                 unverified_supplies.add((domain.id, spec.designator))
             findings.append(CheckFinding(
@@ -470,6 +491,8 @@ def _electrical_checks(rules: PinEyeRuleSet, netlist: NetlistData) -> list[Check
     for rule in rules.io_levels:
         driver, left_error = _resolve_pin(netlist, rule.source)
         receiver, right_error = _resolve_pin(netlist, rule.target)
+        left_error = left_error or _population_problem(rule.source.designator, bom, netlist)
+        right_error = right_error or _population_problem(rule.target.designator, bom, netlist)
         errors = [message for message in (left_error, right_error) if message]
         level = voltages[rule.domain]
         limits = []
@@ -531,7 +554,7 @@ def run_checks(
     for bom_rule in rules.bom_rules:
         findings.extend(_evaluate_bom_rule(bom_rule, bom_entries, netlist))
 
-    findings.extend(_electrical_checks(rules, netlist))
+    findings.extend(_electrical_checks(rules, netlist, bom_entries))
     total = len(findings)
     failed_errors = sum(1 for f in findings if f.status == "FAIL" and f.severity == "error")
     warnings = sum(1 for f in findings if f.status == "FAIL" and f.severity == "warning")

@@ -170,17 +170,28 @@ def render_stage_review_markdown(review: StageReviewResult) -> str:
     """渲染原理图确认 / 布局中期确认 / 投板前综合签核报告（含评分与红黄绿灯）。"""
     title = STAGE_TITLES.get(review.stage, "工程复核报告")
     light_str = LIGHT_LABELS.get(review.summary.light, review.summary.light)
+    score_label = "综合评分（含签核缺项）" if review.dimensions else "质量评分"
     lines: list[str] = [
         f"# 全视之眼（PinEye）{title}",
         "",
         f"- **工程名称**：{review.project_name}",
         f"- **综合状态**：**{light_str}**",
-        f"- **质量评分**：**{review.summary.score} / 100**",
+        f"- **{score_label}**：**{review.summary.score} / 100**",
         f"- **问题统计**：红灯错误 {review.summary.error_count} 项 | 未忽略黄灯 {review.summary.warning_count} 项 | 已人工忽略 {review.summary.ignored_count} 项",
     ]
     if review.verdict:
         lines.append(f"- **投板结论**：**{review.verdict}** — {review.verdict_reason}")
     lines.append("")
+    if review.dimensions:
+        health = review.dimensions["health"]
+        coverage = review.dimensions["coverage"]
+        evidence = review.dimensions["evidence"]
+        lines.extend([
+            "## 签核的三个维度", "",
+            f"- **设计健康度** {health['score']}/100。当前有 {health['errors']} 项错误和 {health['warnings']} 项待确认警告。",
+            f"- **规则覆盖** {coverage['ruleCount']} 条显式规则，涉及 {coverage['pins']['covered']}/{coverage['pins']['total']} 个物理脚。",
+            f"- **证据完整度** {evidence['present']}/{evidence['total']}（{evidence['percent']:g}%）。", "",
+        ])
 
     if review.evidence:
         checks = (("bom", "BOM"), ("pcb", "PCB 布局"), ("schDrc", "SCH DRC"), ("pcbDrc", "PCB DRC"))
@@ -279,6 +290,7 @@ def stage_review_to_dict(review: StageReviewResult) -> dict[str, Any]:
         "summary": asdict(review.summary),
         "coverage": review.coverage,
         "evidence": review.evidence,
+        "dimensions": review.dimensions,
         "verdict": review.verdict,
         "verdictReason": review.verdict_reason,
         "findings": [asdict(f) for f in review.findings],

@@ -48,8 +48,9 @@ class WorkflowTests(unittest.TestCase):
         header = verify_snapshot(self.folder)
         self.assertEqual(header["pineyeVersion"], __version__)
         self.assertEqual((header["edaVersion"], header["project"], header["board"]), ("test", "Link", "Pulse Link"))
-        data = json.loads(self.cli(0, "signoff", "--snapshot", self.folder, "--require-go", "--json"))
-        mcp = handle_tool_call("pre_fab_signoff", {"snapshot": str(self.folder)})
+        data = json.loads(self.cli(0, "signoff", "--snapshot", self.folder, "--rules", PULSE.parent / "rules.yaml",
+                                   "--require-go", "--json"))
+        mcp = handle_tool_call("pre_fab_signoff", {"snapshot": str(self.folder), "rules": str(PULSE.parent / "rules.yaml")})
         self.assertEqual(data, mcp)
         self.assertEqual(data["verdict"], "GO")
         self.assertEqual(data["evidence"]["pcbDrcCount"], 0)
@@ -105,10 +106,11 @@ class WorkflowTests(unittest.TestCase):
                                    pcb_drc_path=dest / "pcb_drc.json")
         with patch("pineye.cli.export_project", side_effect=export):
             data = json.loads(self.cli(0, "signoff", "--project", "test.epro2", "--include-drc",
-                                       "--require-go", "--json"))
+                                       "--rules", PULSE.parent / "rules.yaml", "--require-go", "--json"))
         self.assertEqual(data["verdict"], "GO")
         with patch("pineye.mcp_server.export_live_session", side_effect=export):
-            result = handle_tool_call("pre_fab_signoff", dict(session_id="current", include_drc=True))
+            result = handle_tool_call("pre_fab_signoff", dict(session_id="current", include_drc=True,
+                                      rules=str(PULSE.parent / "rules.yaml")))
             self.assertEqual(result["verdict"], "GO")
             with self.assertRaises(ValueError):
                 handle_tool_call("pre_fab_signoff", dict(live=True, pcb_drc=[]))
