@@ -1,0 +1,4 @@
+{
+  "mcu": "U1",
+  "pins": {"ESP_EN": "PE3", "ESP_RXD": "PE0", "ESP_TXD": "PE1"}
+}
