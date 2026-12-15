@@ -1,0 +1,9 @@
+{
+  "required_populated": ["U1", "U14"],
+  "rails": [{"net": "3V3", "ground": "GND", "loads": [{"designator": "U1", "pin": "11"}]}],
+  "decoupling": [{"designator": "U1", "pin": "11", "max_distance_mil": 150}],
+  "differential_pairs": [
+    {"id": "ETH_RX", "positive": "ETH_RXP", "negative": "ETH_RXN", "max_skew_mm": 1.0}
+  ],
+  "high_speed": [{"net": "FL_CLK", "max_length_mm": 25}]
+}

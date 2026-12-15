@@ -1,0 +1,10 @@
+{
+  "required_populated": ["U1", "U2"],
+  "rails": [
+    {"net": "VLOGIC", "ground": "GND", "loads": [
+      {"designator": "U1", "pin": "1"},
+      {"designator": "U2", "pin": "1"}
+    ]}
+  ],
+  "decoupling": [{"designator": "U2", "pin": "1", "max_distance_mil": 50}]
+}
