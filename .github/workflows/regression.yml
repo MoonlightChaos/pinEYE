@@ -1,9 +1,13 @@
-name: Offline hardware regression
+name: Offline hardware regression and release
 
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 
 permissions:
   contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
 
 jobs:
   offline:
@@ -14,6 +18,8 @@ jobs:
         python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -21,12 +27,110 @@ jobs:
         with:
           node-version: "22"
       - name: Install PinEye
-        run: python -m pip install .
+        run: python -m pip install '.[pdf]'
+      - name: Check packaged public examples
+        run: python scripts/bundle_examples.py --check
       - name: Python unit tests
         run: python -m unittest discover -s tests -t . -v
-      - name: Panel tests
-        run: node --test tests/panel*.cjs
+      - name: Panel and workbench tests
+        run: node --test tests/*.cjs
       - name: CUBE acceptance
         run: python scripts/run_acceptance.py
       - name: Multi-project regression
         run: python scripts/run_regression.py
+
+  package:
+    needs: offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build wheel and verify public release assets
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist/wheels .
+          python scripts/package_release.py
+          (cd dist/releases && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pineye-1.0.0-release-files
+          if-no-files-found: error
+          path: |
+            dist/releases/PinEye-1.0.0.zip
+            dist/releases/pineye-1.0.0-py3-none-any.whl
+            dist/releases/pineye-assistant_v1.0.0.eext
+            dist/releases/demo.mp4
+            dist/releases/SHA256SUMS
+
+  desktop-smoke:
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            interpreter: .venv/Scripts/python.exe
+          - os: macos-latest
+            interpreter: .venv/bin/python
+    env:
+      VENV_PYTHON: ${{ matrix.interpreter }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          name: pineye-1.0.0-release-files
+          path: release
+      - name: Extract release on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Expand-Archive -LiteralPath release/PinEye-1.0.0.zip -DestinationPath smoke
+      - name: Extract release on macOS
+        if: runner.os == 'macOS'
+        run: unzip -q release/PinEye-1.0.0.zip -d smoke
+      - name: Install the wheel from the extracted release
+        working-directory: smoke/PinEye-1.0.0
+        shell: bash
+        run: |
+          python -m venv .venv
+          "$VENV_PYTHON" -m pip install './pineye-1.0.0-py3-none-any.whl[pdf]'
+      - name: Windows launcher check
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '& ./smoke/PinEye-1.0.0/start.ps1 -Check'
+      - name: macOS launcher check
+        if: runner.os == 'macOS'
+        run: ./smoke/PinEye-1.0.0/start.sh --check
+      - name: Audit the bundled Pulse Link board
+        working-directory: smoke/PinEye-1.0.0
+        shell: bash
+        run: '"$VENV_PYTHON" -m pineye audit --snapshot examples/pulse_link/baseline --rules examples/pulse_link/rules.yaml --require-go --json --report pulse-smoke.json'
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v1.0.0'
+    needs: desktop-smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pineye-1.0.0-release-files
+          path: release
+      - name: Publish the tested assets for the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd release && sha256sum --check SHA256SUMS)
+          gh release create v1.0.0 --verify-tag --title "PinEye 1.0.0" \
+            --notes-file docs/release-1.0.0.md \
+            release/PinEye-1.0.0.zip release/pineye-1.0.0-py3-none-any.whl \
+            release/pineye-assistant_v1.0.0.eext release/demo.mp4 release/SHA256SUMS
