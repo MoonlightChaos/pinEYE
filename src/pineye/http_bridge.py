@@ -14,6 +14,8 @@ from typing import Any
 import yaml
 
 from pineye import __version__
+from pineye.web_api import ACTIONS, handle_workbench
+from pineye.workbench import doctor, workbench_html
 from pineye.ai_client import AIConfig, request_ai_advice
 from pineye.cost import analyze_bom_cost
 from pineye.intent import draft_rules
@@ -178,7 +180,7 @@ def _allowed_origin(origin: str) -> bool:
 
 
 def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: Path | None = None,
-                      allowed_origins: tuple[str, ...] = ()) -> None:
+                      allowed_origins: tuple[str, ...] = (), open_browser: bool = False) -> None:
     """启动本地 HTTP Bridge 服务（仅绑定本机回环地址）。"""
 
     if not _loopback(host):
@@ -209,7 +211,31 @@ def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: 
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.end_headers()
 
+        def _html(self, text: str, *, download: bool = False) -> None:
+            data = text.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy",
+                             "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                             "connect-src 'self'; img-src data: blob:; base-uri 'none'; frame-ancestors 'none'")
+            if download:
+                self.send_header("Content-Disposition", 'attachment; filename="pineye-report.html"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_GET(self) -> None:  # noqa: N802
+            if not _loopback(urlsplit("//" + self.headers.get("Host", "")).hostname or ""):
+                self._send_json(403, {"ok": False, "error": "需要本机主机名"})
+                return
+            if self.path in ("/", "/index.html"):
+                self._html(workbench_html())
+                return
+            if self.path == "/api/doctor":
+                self._send_json(200, doctor())
+                return
             if self.path == "/health":
                 self._send_json(200, {"ok": True, "service": "pineye", "version": __version__})
                 return
@@ -229,9 +255,26 @@ def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: 
                     self._send_json(415, {"ok": False, "error": "需要 application/json"})
                     return
                 length = int(self.headers.get("Content-Length") or "0")
+                if length < 0 or length > 64 * 1024 * 1024:
+                    self._send_json(413, {"ok": False, "error": "请求体超过 64 MiB"})
+                    return
+                workbench = self.path in ACTIONS and (
+                    self.path != "/api/draft-rules" or self.headers.get("X-PinEye") == "1")
+                if workbench and (self.headers.get("X-PinEye") != "1" or
+                                   (origin and origin != "http://" + self.headers.get("Host", ""))):
+                    self._send_json(403, {"ok": False, "error": "请通过本机工作台导入文件"})
+                    return
                 raw = self.rfile.read(length) if length > 0 else b"{}"
                 body = json.loads(raw.decode("utf-8"))
-                result = handle_api_request(self.path, body, default_ignores_path=ignores_path)
+                if not isinstance(body, dict):
+                    raise ValueError("请求体需要 JSON 对象")
+                if workbench:
+                    result = handle_workbench(self.path, body)
+                    if isinstance(result, str):
+                        self._html(result, download=True)
+                        return
+                else:
+                    result = handle_api_request(self.path, body, default_ignores_path=ignores_path)
                 self._send_json(200, {"ok": True, **result})
             except Exception as exc:
                 self._send_json(400, {"ok": False, "error": str(exc)})
@@ -240,7 +283,12 @@ def serve_http_bridge(host: str = "127.0.0.1", port: int = 18421, ignores_path: 
             return
 
     server = ThreadingHTTPServer((host, port), Handler)
-    print(f"PinEye HTTP Bridge listening on http://{host}:{port}", flush=True)
+    url = f"http://{host}:{server.server_port}"
+    print(f"PinEye HTTP Bridge listening on {url}", flush=True)
+    if open_browser:
+        import webbrowser
+        import threading
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

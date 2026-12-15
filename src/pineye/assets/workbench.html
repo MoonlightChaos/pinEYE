@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>PinEye · 工程复核工作台</title>
+<style>
+:root{--bg:#f3f5f4;--sheet:#fff;--ink:#152b28;--muted:#566b65;--line:#d7dfda;--paper:#f8faf8;--nav:#142821;--navtext:#b9ccc4;--accent:#166b50;--accent-bg:#e4f3e9;--red:#ab3936;--red-bg:#fbece8;--amber:#81510a;--amber-bg:#faf1dc;--radius:13px;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);overflow-wrap:anywhere}
+button,select,input,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button:disabled{cursor:default;opacity:.48}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #469d7d;outline-offset:3px}
+button{transition:background .12s,border-color .12s,transform .12s}button:active:not(:disabled){transform:translateY(1px)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3.2vw,37px);letter-spacing:-.055em;line-height:1.2}
+h2{font-size:18px;letter-spacing:-.035em}h3{font-size:15px}small,.muted{color:var(--muted)}.mono,code{font-family:var(--mono)}
+[hidden]{display:none!important}.shell{min-height:100vh;display:grid;grid-template-columns:218px minmax(0,1fr)}
+aside.side{display:flex;flex-direction:column;background:var(--nav);color:#eff8f3;position:sticky;top:0;height:100vh;overflow:auto;padding:29px 15px 17px;z-index:4}
+.brand{display:flex;align-items:center;gap:12px;padding:0 10px 27px}.brand-mark{display:grid;place-items:center;background:#ade7be;color:#102a20;width:35px;height:35px;border-radius:9px;position:relative;flex:none}
+.eye{width:22px;height:14px;border:2px solid currentColor;border-radius:80% 12%;transform:rotate(33deg);display:grid;place-items:center}.eye:after{content:"";width:5px;height:5px;border:2px solid currentColor;border-radius:100%}
+.brand strong{font-size:22px;letter-spacing:-1.3px;line-height:1}.brand small{display:block;color:var(--navtext);font-size:11px;margin-top:4px;letter-spacing:.06em}
+.group{color:#95a99f;font-size:11px;font-weight:600;letter-spacing:.08em;margin:16px 12px 6px}.navbtn{display:flex;gap:12px;align-items:center;text-align:left;width:100%;border:0;background:none;color:var(--navtext);border-radius:7px;padding:8px 12px;font-size:13px}
+.navbtn:hover{background:#243d32;color:#fff}.navbtn[aria-current=page]{background:#315241;color:#e8ffe7;font-weight:650;box-shadow:inset 3px 0 #a5e6b4}.ico{font:17px/1 var(--mono);width:20px;text-align:center;flex:none}
+.sidefoot{margin-top:auto;padding:20px 10px 0;font-size:12px;color:#adc4b6;display:flex;gap:8px;align-items:center}.dot{width:8px;height:8px;border-radius:50%;background:#8eddaa;display:inline-block;flex:none}
+.main{min-width:0}.topbar{height:61px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 clamp(15px,3vw,44px);background:var(--sheet)}
+.breadcrumb{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px}.breadcrumb b{color:var(--ink);font-weight:600}.busyhint{font-size:11px;color:var(--accent);font-weight:600}.busyhint[hidden]{display:none}
+.picker{border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:var(--sheet);max-width:min(42vw,240px);font-size:12px}
+main{max-width:1600px;margin:0 auto;padding:clamp(19px,3vw,40px) clamp(15px,3vw,44px) 40px}
+.headline,.row,.panelhead,.toolbar,.actions,.chips,.maptools,.tabs{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.headline,.panelhead,.between{justify-content:space-between}
+.headline{margin-bottom:22px;gap:16px}.headline p{color:var(--muted);font-size:13px;margin-top:7px}.btn,.iconbtn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 12px;font-size:13px;font-weight:550;line-height:1.45}
+.btn:hover,.iconbtn:hover{background:#f1f6f2;border-color:#aabfb1}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.primary:hover{background:#0e513d}.btn.quiet{border-color:transparent;background:transparent;color:var(--accent);padding:4px 1px}
+.iconbtn{padding:5px 9px;min-width:32px;text-align:center}.panel,.metric{background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius);min-width:0}
+.panel{padding:18px 20px;margin-bottom:14px}.panelhead{margin-bottom:13px;align-items:flex-start}.panelhead p{color:var(--muted);font-size:12px;margin-top:3px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}.metric{padding:15px 17px}.metric .label{color:var(--muted);font-size:12px;font-weight:600}.metric .number{display:block;margin:4px 0;font:650 clamp(23px,3vw,34px)/1.2 var(--sans);letter-spacing:-.04em}.metric .note{font-size:12px;color:var(--muted)}.metric.emphasis{border-top:3px solid var(--accent);padding-top:13px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(255px,1fr);gap:14px;align-items:start}.gridhalf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.badge,.tag{font-size:11px;line-height:1.45;border-radius:5px;padding:3px 7px;font-weight:600;background:#eaf0ec;color:#475c52;white-space:normal}.ok{color:var(--accent);background:var(--accent-bg)}.warn{color:var(--amber);background:var(--amber-bg)}.err{color:var(--red);background:var(--red-bg)}.neutral{color:#54635c;background:#e9eeea}
+.empty{border-left:3px solid #b7ccc0;padding:10px 13px;background:var(--paper);color:var(--muted);border-radius:0 6px 6px 0}.empty b{color:var(--ink);display:block;margin-bottom:2px}.welcome{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(250px,1fr);gap:18px}.welcome-main{background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(21px,4vw,47px);min-height:265px;display:grid;align-content:center;gap:14px}
+.welcome-main h2{font-size:clamp(22px,3vw,32px);letter-spacing:-.05em}.welcome-main p,.sample p{color:var(--muted);max-width:43em}.sample{border-radius:var(--radius);border:1px solid #315141;background:#1d372c;color:#effaf1;padding:24px;display:flex;flex-direction:column;gap:15px}.sample p{color:#c5dacb}.sample h2{font-size:23px}.sample button{margin-top:auto;align-self:start;color:#153d28;background:#c9edce;border-color:#c9edce}
+.listrow{padding:11px 0;border-top:1px solid var(--line)}.listrow:first-child{border-top:0}.listrow h3{margin:4px 0}.listrow .info,td small{font-size:12px;color:var(--muted)}.info{color:var(--muted)}
+.toolbar{margin:12px 0}.toolbar input,.toolbar select,.field input,.field textarea,.field select{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);max-width:100%}.toolbar input{flex:1;min-width:110px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-weight:600}.field textarea{width:100%;resize:vertical;font:12px/1.6 var(--mono)}
+.progress,.spark{background:#e4ece6;border-radius:20px;height:7px;overflow:hidden}.progress span{display:block;height:100%;background:#39916f;border-radius:20px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:12px;color:var(--muted);background:var(--paper)}
+.validation-note,pre{white-space:pre-wrap;word-break:break-word}.validation-note{color:var(--muted);margin:8px 0}.section-foot{margin-top:12px;color:var(--muted);font-size:12px}.module{margin:0 0 10px;padding:13px;border:1px solid var(--line);border-radius:8px}.module .chips{margin:5px 0}
+.mapbox{background:#142d23;border:1px solid #2e4b3c;border-radius:9px;height:clamp(245px,33vw,390px);position:relative;overflow:hidden;isolation:isolate}.mapbox.large{height:clamp(340px,56vh,640px)}canvas.board{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.maptools{position:absolute;right:9px;top:9px;gap:3px}.maptools button{background:#223c30;border:1px solid #668573;color:#e7fae9}.maptools button:hover{background:#345441}.mapfoot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:9px}
+.maplegend{display:flex;gap:10px;flex-wrap:wrap}.key{display:inline-flex;align-items:center;gap:4px}.key i{width:8px;height:8px;border-radius:2px}.maptip{position:absolute;pointer-events:none;max-width:90%;bottom:8px;left:8px;background:#0d211af2;color:#fff;font:12px/1.55 var(--mono);border-radius:5px;padding:4px 7px}
+.mapblank{height:175px;background:var(--paper);display:grid;place-content:center;text-align:center;border-radius:8px;color:var(--muted);padding:20px}
+dialog{border:1px solid var(--line);border-radius:13px;color:var(--ink);padding:0;max-height:90vh;width:min(565px,calc(100% - 24px));background:var(--sheet)}dialog::backdrop{background:#0a1b14a6}.dialogin{padding:21px}.dialogin h2{font-size:21px}.drop{border:1.5px dashed #8ba899;border-radius:9px;text-align:center;padding:18px;background:#f3f8f4}.drop.drag{border-color:var(--accent);background:#dfefe2}.drop p{margin-bottom:10px}.drop .actions{justify-content:center}.dropFiles{max-height:130px;overflow:auto;margin:9px 0;font-size:12px;color:var(--muted)}
+.notice{border-radius:7px;background:#f4eddb;color:#72500c;margin:10px 0;padding:8px 11px}.toast{position:fixed;bottom:17px;right:17px;max-width:calc(100% - 34px);padding:9px 14px;background:#173426;color:#fff;border-radius:8px;z-index:12;box-shadow:0 4px 18px #10291c2a}.mobilemenu{display:none}.checkline{display:flex;gap:8px;align-items:flex-start}.checkline input{margin-top:4px}.statusline{color:var(--muted);font-size:12px;margin:8px 0}
+@media(max-width:1070px){.shell{grid-template-columns:177px minmax(0,1fr)}aside.side{padding-left:9px;padding-right:9px}.grid2{grid-template-columns:minmax(0,1.45fr) minmax(218px,1fr)}.metric{padding-left:12px;padding-right:12px}}
+@media(max-width:840px){.grid2,.welcome{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.welcome-main{min-height:195px}.sample{padding:18px}.headline{align-items:flex-start}.gridhalf{grid-template-columns:1fr}}
+@media(max-width:650px){.shell{display:block}aside.side{display:none;position:fixed;top:51px;bottom:0;left:0;width:212px;height:auto;box-shadow:10px 3px 35px #0d211a66}.shell.open aside.side{display:flex}.mobilemenu{display:inline-block}.topbar{height:51px;position:sticky;top:0;z-index:5}.brand{padding-bottom:8px}.metrics{gap:7px}.panel{padding:14px}.actions .btn{font-size:12px}.headline{margin-bottom:15px}.sidefoot{margin-top:10px}.breadcrumb{gap:5px}}
+@media print{aside.side,.topbar,.actions,.maptools,.toolbar,.toast,.btn,dialog{display:none!important}.shell,.grid2,.gridhalf{display:block}main{padding:0}.panel,.metric{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+<aside class="side"><div class="brand"><span class="brand-mark" aria-hidden="true"><span class="eye"></span></span><div><strong>PinEye</strong><small>工程复核工作台</small></div></div><nav id="nav" aria-label="工作台导航"></nav><div class="sidefoot"><i class="dot"></i><span id="runtime">本地工作台</span></div></aside>
+<div class="main"><header class="topbar"><div class="breadcrumb"><button class="iconbtn mobilemenu" id="menuToggle" type="button" aria-label="展开导航">☰</button><span>工作台</span><span>/</span><b id="crumb">工程概览</b><span id="activity" class="busyhint" role="status" hidden>处理中…</span></div><select class="picker" id="projectPicker" aria-label="切换工程"></select></header><main id="main" tabindex="-1"></main></div>
+</div>
+<dialog id="dialog"><div class="dialogin" id="dialogBody"></div></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script id="embedded" type="application/json">null</script>
+<script>
+'use strict';
+(() => {
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const list = value => Array.isArray(value) ? value : [];
+const text = value => value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+const btn = (action,label,kind='',extra='') => '<button type="button" class="btn '+kind+'" data-action="'+action+'" '+extra+'>'+esc(label)+'</button>';
+const badge = (label,style='neutral') => '<span class="badge '+style+'">'+esc(label)+'</span>';
+const empty = (title,detail='') => '<div class="empty"><b>'+esc(title)+'</b>'+esc(detail)+'</div>';
+const panel = (title,body,desc='',action='') => '<section class="panel"><div class="panelhead"><div><h2>'+esc(title)+'</h2>'+(desc?'<p>'+esc(desc)+'</p>':'')+'</div>'+action+'</div>'+body+'</section>';
+const metric = (label,value,note,first=false) => '<div class="metric'+(first?' emphasis':'')+'"><span class="label">'+esc(label)+'</span><b class="number">'+esc(value)+'</b><span class="note">'+esc(note)+'</span></div>';
+const verdicts = {GO:['通过','ok'],CONDITIONAL_GO:['有条件通过','warn'],NO_GO:['暂缓投板','err']};
+const statuses = {pass:['通过','ok'],ok:['通过','ok'],warning:['待核对','warn'],error:['异常','err'],fail:['异常','err'],unknown:['待确认','neutral'],missing:['缺失','warn'],match:['一致','ok'],mismatch:['不一致','err'],open:['待处理','warn'],remaining:['仍待处理','warn'],new:['新增','warn'],resolved:['未再检出，待确认','neutral'],unverified:['范围改变，待复验','warn']};
+const statusBadge = value => badge(...(statuses[String(value).toLowerCase()] || [text(value),'neutral']));
+const navGroups = [
+ ['工程',[['overview','◉','工程概览'],['map','⌖','PCB 风险地图'],['issues','≣','检查项'],['coverage','▤','覆盖与证据']]],
+ ['设计分析',[['modules','◫','电路模块'],['firmware','⌁','固件引脚'],['cost','▧','BOM 成本'],['diff','⇄','版本差异']]],
+ ['评审',[['signoff','◈','投板签核'],['tasks','☑','整改任务'],['history','⌇','审核记录'],['settings','⚙','工具与设置']]]
+];
+const names=Object.fromEntries(navGroups.flatMap(g=>g[1].map(([key,icon,label])=>[key,label])));
+const state={projects:new Map(), active:'', view:'overview', offline:false, criteria:'all', query:'', selected:'', selectedPin:'', request:false, staged:null, draft:'', sheets:null, doctor:null, mapView:null};
+const current = () => state.projects.get(state.active);
+const report = () => current()?.report;
+const timers={};
+const taskKey=(r,id)=>JSON.stringify([r.variant||'',r.reviewScope||'',id]);
+const keyFor = id => 'pineye-workbench-v1:'+id;
+function readReview(id) {
+  try {const value=JSON.parse(localStorage.getItem(keyFor(id))||'null');if(value&&Array.isArray(value.history)&&value.tasks&&typeof value.tasks==='object')return value;} catch {}
+  return {tasks:{},history:[]};
+}
+function storeReview(entry) {
+  if(!state.offline&&entry.report?.trustedIdentity!==false) {try {localStorage.setItem(keyFor(entry.id),JSON.stringify(entry.review));} catch {notify('浏览器未能保存本机审核记录。');}}
+}
+function notify(message) {const node=$('toast');node.textContent=message;node.hidden=false;clearTimeout(timers.toast);timers.toast=setTimeout(()=>node.hidden=true,4000);}
+function projectLabel(r) {
+  const name=String(r.projectName||'');return /^[0-9a-f]{28,}$/i.test(name) ? (r.layout?.pcbName||'PCB 工程') : name || r.layout?.pcbName || '未命名工程';
+}
+function reviewRecord(r) {
+ const resolved=list(r.tasks).filter(t=>t.status==='resolved').length;
+ const unverified=list(r.tasks).filter(t=>t.status==='unverified').length;
+ return {time:r.generatedAt||new Date().toISOString(),score:r.dimensions?.health?.score??r.summary.score,
+  errors:r.summary.error_count,warnings:r.summary.warning_count,verdict:r.verdict,variant:r.variant||'',resolved,unverified};
+}
+function register(r,source=null,{history=true,embeddedReview=null}={}) {
+  if(!r || !r.summary || !Array.isArray(r.findings)) throw Error('未取得有效工程报告，请确认输入和服务版本。');
+  const stable=r.trustedIdentity!==false;
+  const id=stable?String(r.projectId||r.projectName||r.layout?.pcbName||'').trim():(source?._browserKey||('session-'+(globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2))));
+  if(!id)throw Error('报告缺少工程标识。');
+  const entry=state.projects.get(id)||{id,review:embeddedReview||(stable?readReview(id):{history:[],tasks:{}}),source:null};
+  entry.report=r;entry.source=source;entry.sample=source?.demo||r._sample||'';entry.name=projectLabel(r);
+  if(history) {
+    const record=reviewRecord(r);
+    if(!entry.review.history.some(x=>x.time===record.time&&x.variant===record.variant)){entry.review.history.push(record);entry.review.history=entry.review.history.slice(-100);storeReview(entry);}
+  }
+  state.projects.set(id,entry);state.active=id;state.selected='';state.selectedPin='';state.mapView=null;state.draft='';state.sheets=null;
+  return entry;
+}
+function timeText(value){if(!value)return '—';const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('zh-CN',{hour12:false}):String(value);}
+function count(r,key){const n=r.summary?.[key];return Number.isFinite(n)?n:'—';}
+function severity(f){return f.ignored?'neutral':f.severity==='error'?'err':f.severity==='warning'?'warn':'neutral';}
+function issueLabel(f){return f.ignored?'已确认':f.severity==='error'?'错误':f.severity==='warning'?'提醒':'提示';}
+function refsOf(f){return String(f.designator||'').split(/\s*(?:->|→|,|，|&|\s+\/\s+)\s*/).filter(x=>x&&x!=='-');}
+function findingPins(f,ref){
+ const refs=refsOf(f),parts=String(f.pin||'').split(/\s*(?:->|→|,|，|&)\s*/),pins=[];
+ for(const [i,part] of parts.entries()){
+  const named=part.match(/^([\w-]+)\.([\w-]+)\s*(?:\([^)]*\))?$/),simple=part.match(/^([\w-]+)\s*(?:\([^)]*\))?$/);
+  if(named&&named[1]===ref)pins.push(named[2]);
+  else if(simple&&simple[1]!=='-'&&((refs.length===1&&refs[0]===ref)||(parts.length===refs.length&&refs[i]===ref)))pins.push(simple[1]);
+ }
+ return pins;
+}
+function concreteRef(f,r){const refs=new Set(list(r.layout?.components).map(c=>c.designator));return refsOf(f).find(ref=>refs.has(ref));}
+function evidence(r) {
+  const ev={...r.evidence,netlist:!(r.dimensions?.evidence?.missing||[]).includes('netlist')},raw=[['netlist','原理图网表'],['bom','BOM'],['pcb','PCB 布局'],['schDrc','原理图 DRC'],['pcbDrc','PCB DRC']];
+  return raw.map(([k,name])=>({name,present:ev[k]===true,detail:ev[k+'Count']!=null?ev[k+'Count']+' 项告警':''}));
+}
+function nav(view) {state.view=names[view]?view:'overview';$('shell').classList.remove('open');render();window.scrollTo?.(0,0);}
+function headline(title,desc='',actions=''){return '<div class="headline"><div><h1>'+esc(title)+'</h1>'+(desc?'<p>'+esc(desc)+'</p>':'')+'</div><div class="actions">'+actions+'</div></div>';}
+function navigation(){
+ $('nav').innerHTML=navGroups.map(([title,items])=>'<div class="group">'+title+'</div>'+items.map(([key,icon,label])=>'<button class="navbtn" data-view="'+key+'" '+(state.view===key?'aria-current="page"':'')+'><span class="ico" aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')).join('');
+ $('crumb').textContent=names[state.view];$('runtime').textContent=state.offline?'离线报告':'本地工作台';
+ const select=$('projectPicker');select.innerHTML=state.projects.size?[...state.projects.values()].map(e=>'<option value="'+esc(e.id)+'" '+(e.id===state.active?'selected':'')+'>'+esc(e.name)+'</option>').join(''):'<option value="">未载入工程</option>';select.disabled=state.projects.size<2;
+}
+function welcome(){
+ return headline('工程复核','导入本地工程，从原理图连线、BOM 和 PCB 布局开始核对。')+
+ '<div class="welcome"><section class="welcome-main" data-drop="main"><h2>打开你的工程快照</h2><p>拖入快照目录，或选择网表、BOM、PCB 和检查结果。</p><div class="actions">'+btn('import','导入工程','primary')+'</div><small>快照文件在本机 PinEye 服务内分析。</small></section>'+
+ '<section class="sample"><h2>CUBE 桌面信息屏</h2><p>用公开 CH32 工程查看器件分布、风险定位和规则覆盖。</p><canvas id="samplePlot" aria-label="CUBE 实际布局中的器件位置预览" style="width:100%;height:115px"></canvas>'+btn('demo','打开 CUBE 样例','','data-demo="cube"')+'</section></div>'+
+ '<div class="toolbar">'+btn('demo','查看 Pulse Link 基线','quiet','data-demo="pulse"')+btn('demo','查看 Pulse Link 故障样例','quiet','data-demo="fault"')+'</div>';
+}
+function paintSample(){
+ const c=$('samplePlot');if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
+ // Normalized component centers from the public CUBE PCB snapshot.
+ const pts=[505,578,2,521,583,2,521,604,2,505,611,2,592,624,2,595,608,2,269,548,2,277,493,6,60,500,2,115,476,2,1000,667,42,542,634,2,525,628,2,551,597,6,327,558,20,60,476,2,473,242,2,226,587,2,258,621,2,433,457,2,250,404,2,254,275,2,389,215,2,377,215,2,323,217,2,294,223,2,239,270,2,452,215,2,311,217,2,214,93,2,202,93,2,500,275,2,528,275,2,515,275,2,518,397,2,503,392,2,294,211,2,100,423,6,68,644,2,100,567,6,123,618,2,298,188,2,247,523,2,90,447,2,91,398,2,250,336,2,271,528,2,350,515,2,390,579,2,390,567,2,389,554,2,324,497,2,328,515,2,461,242,2,87,591,2,87,542,2,529,317,2,220,110,2,240,241,2,496,480,2,518,480,2,513,421,8,68,619,2,0,567,16,0,417,16,233,172,8,254,592,4,931,361,2,542,621,2,439,215,2,401,215,2,766,34,2,637,53,2,831,564,2,831,580,2,924,552,13,860,324,2,631,633,2,511,453,3,860,373,3,791,34,2,212,241,2,814,34,2,864,412,2,864,398,2,696,47,2,637,39,2,835,610,2,835,595,2,835,549,2,835,537,2,835,523,2,835,624,2,506,122,2,589,586,2,95,55,5,790,0,9,363,491,2,420,215,2,350,211,4,521,245,8,924,161,19,77,219,14,136,124,2,8,316,2,8,124,2,941,39,2,913,283,2,953,39,2,909,43,2,871,43,2,883,43,2,900,284,2,366,342,64,700,184,8,825,181,8,983,37,2,968,38,2,774,185,16],width=780,height=225;c.width=width;c.height=height;
+ ctx.fillStyle='#193326';ctx.fillRect(0,0,width,height);ctx.strokeStyle='#284c38';ctx.lineWidth=1;ctx.beginPath();
+ for(let x=0;x<width;x+=25){ctx.moveTo(x,0);ctx.lineTo(x,height);}for(let y=0;y<height;y+=25){ctx.moveTo(0,y);ctx.lineTo(width,y);}ctx.stroke();
+ const scale=Math.min((width-40)/1000,(height-22)/667),left=(width-1000*scale)/2;
+ for(let i=0;i<pts.length;i+=3){const r=2+Math.min(7,Math.sqrt(pts[i+2])),x=left+pts[i]*scale,y=10+pts[i+1]*scale;ctx.fillStyle=pts[i+2]>10?'#a8e6b0':'#75a985';ctx.fillRect(x-r,y-r/2,r*2,r);}
+}
+function evidenceRows(r){return evidence(r).map(x=>'<div class="listrow row between"><b>'+esc(x.name)+'</b><div class="row">'+(x.detail?'<small>'+esc(x.detail)+'</small>':'')+badge(x.present?'已提供':'缺失',x.present?'ok':'warn')+'</div></div>').join('');}
+function issueSnippet(f,i){return '<div class="listrow"><div class="row">'+badge(issueLabel(f),severity(f))+'<span class="mono info">'+esc(f.designator)+'</span></div><h3>'+esc(f.title||f.rule_id)+'</h3><button type="button" class="btn quiet" data-action="issue" data-i="'+i+'">查看明细 →</button></div>';}
+function ratio(x){return x&&Number.isFinite(x.covered)&&Number.isFinite(x.total)?x.covered+' / '+x.total:'—';}
+function overview(r){
+ const v=verdicts[r.verdict]||['待复核','neutral'],dim=r.dimensions||{},ev=evidence(r),cov=r.coverage||{},errors=count(r,'error_count'),warnings=count(r,'warning_count');
+ const actions=(state.offline?'':btn('import','导入工程'))+btn('download','导出 HTML',state.offline?'':'primary');
+ const good=Number.isFinite(dim.evidence?.present)?dim.evidence.present:ev.filter(x=>x.present).length;
+ const total=Number.isFinite(dim.evidence?.total)?dim.evidence.total:ev.length;
+ const issues=r.findings.map((f,i)=>[f,i]).filter(([f])=>!f.ignored).sort((a,b)=>(a[0].severity!=='error')-(b[0].severity!=='error'));
+ return headline(current().name,(current().sample?'公开样例 · '+({cube:'CUBE',pulse:'Pulse Link 基线',fault:'Pulse Link 故障'}[current().sample]||'')+'　/　':'')+(r.variant?'装配变体 · '+r.variant+'　/　':'')+'最近复核　'+timeText(r.generatedAt),actions)+
+ '<div class="metrics">'+metric('工程健康度',dim.health?.score??r.summary.score??'—',v[0],true)+metric('待复核问题',typeof errors==='number'&&typeof warnings==='number'?errors+warnings:'—','错误 '+errors+' ／ 提醒 '+warnings)+metric('显式网络覆盖',cov.nets?cov.nets.percent+'%':'—','已覆盖 '+ratio(cov.nets)+' 个网络')+metric('签核证据',good+' / '+total,good===total?'证据齐备':'仍有输入待补齐')+'</div>'+
+ '<div class="grid2"><div>'+panel('PCB 风险地图',mapBlock(r,false),'按 PCB 实际坐标定位器件与焊盘。',btn('view','展开地图','quiet','data-target="map"'))+
+ panel('签核结论','<div class="row">'+badge(v[0],v[1])+'<b class="mono">'+esc(r.verdict||'—')+'</b></div><p class="section-foot">'+esc(r.verdictReason||'查看各项证据与告警。')+'</p>')+'</div><div>'+
+ panel('优先复核',issues.length?issues.slice(0,3).map(([f,i])=>issueSnippet(f,i)).join(''):empty('没有待处理告警'),'优先展示尚未处理的错误。',btn('view','全部检查项','quiet','data-target="issues"'))+
+ panel('签核证据',evidenceRows(r))+'</div></div>';
+}
+function coverageView(r){
+ const c=r.coverage||{},dim=r.dimensions?.coverage||{};
+ const rows=[['pins','物理引脚'],['nets','网络'],['bom','BOM 位号']].map(([k,label])=>{const o=c[k]||dim[k];if(!o)return '<div class="listrow">'+label+' · 未提供统计</div>';
+ const pct=Number.isFinite(o.percent)?Math.max(0,Math.min(100,o.percent)):0;
+ return '<div class="listrow"><div class="row between"><b>'+label+'</b><span>'+esc(ratio(o))+' · '+esc(pct)+'%</span></div><div class="progress"><span style="width:'+pct+'%"></span></div></div>';}).join('');
+ return panel('规则覆盖',rows,'显式规则 '+text(dim.ruleCount)+' 条。统计规则涉及的端点、网络与物料。')+panel('尚未覆盖的接口网络',list(c.uncovered_interfaces).length?'<div class="chips">'+list(c.uncovered_interfaces).map(n=>badge(n)).join('')+'</div>':empty('暂无列出的接口网络'))+
+ panel('签核证据',evidenceRows(r)+'<div class="section-foot">'+esc(r.evidence?.snapshot||'')+'</div>');
+}
+function issueDetails(r,i){
+ const f=r.findings[i];if(!f)return;const target=concreteRef(f,r),pins=target?findingPins(f,target):[];
+ openDialog('检查明细','<div class="row">'+badge(issueLabel(f),severity(f))+'<code>'+esc(f.rule_id)+'</code></div><h3>'+esc(f.title)+'</h3>'+table(['位号','引脚'],[[esc(f.designator),esc(f.pin)]])+fieldDetail('预期',f.expected)+fieldDetail('实际',f.actual)+fieldDetail('核对建议',f.hint)+
+ (target?btn('locate','在 PCB 中定位','primary','data-ref="'+esc(target)+'" data-pin="'+esc(pins.length===1?pins[0]:'')+'"'):''));
+}
+function fieldDetail(label,value){return value?'<div class="listrow"><b>'+esc(label)+'</b><p class="info">'+esc(text(value))+'</p></div>':'';}
+function table(head,rows){return '<div class="tablewrap"><table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+function issuesView(r){
+ const filter='<div class="toolbar"><label for="severityFilter">筛选</label><select id="severityFilter">'+[['all','全部等级'],['error','错误'],['warning','提醒'],['ignored','已确认']].map(([k,v])=>'<option value="'+k+'" '+(k===state.criteria?'selected':'')+'>'+v+'</option>').join('')+'</select><input id="issueSearch" placeholder="搜索位号、规则名或引脚" aria-label="搜索检查项" value="'+esc(state.query)+'"></div>';
+ return panel('检查项',filter+'<div id="issueRows">'+issueRows(r)+'</div>');
+}
+function issueRows(r){
+ const query=state.query.trim().toLowerCase();const rows=r.findings.map((f,i)=>[f,i]).filter(([f])=> (state.criteria==='all'||(state.criteria==='ignored'?f.ignored:f.severity===state.criteria&&!f.ignored))&&[f.designator,f.pin,f.title,f.rule_id,f.actual].join(' ').toLowerCase().includes(query));
+ return rows.length?table(['等级','检查内容','位号 / 引脚','操作'],rows.map(([f,i])=>[badge(issueLabel(f),severity(f)),esc(f.title||f.rule_id)+'<br><small>'+esc(f.rule_id)+'</small>','<code>'+esc(f.designator)+' · '+esc(f.pin)+'</code>',btn('issue','明细','quiet','data-i="'+i+'"')])):empty('没有匹配的检查项','可调整筛选条件，或查看本次签核证据。');
+}
+const palette={err:'#ff8176',warn:'#f4c66a',ok:'#8bdba6',neutral:'#82968e'};
+const legend=()=>'<div class="maplegend">'+[['err','错误'],['warn','提醒'],['ok','规则覆盖'],['neutral','未覆盖']].map(([k,n])=>'<span class="key"><i style="background:'+palette[k]+'"></i>'+n+'</span>').join('')+'</div>';
+function mapModel(r){
+ const protectedPins=new Set(list(r.protectedPins)),weights={err:3,warn:2,ok:1,neutral:0},rank=new Map(),pinRank=new Map();
+ function mark(m,k,level){if(!m.has(k)||weights[level]>weights[m.get(k)])m.set(k,level);}
+ for(const f of r.findings){
+   if(f.ignored)continue;
+   for(const ref of refsOf(f)){mark(rank,ref,severity(f));for(const pin of findingPins(f,ref))mark(pinRank,ref+'.'+pin,severity(f));}
+ }
+ const groups=[],points=[];let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ const finite=n=>typeof n==='number'&&Number.isFinite(n);
+ const extend=p=>{minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);};
+ for(const c of list(r.layout?.components)){
+   const ref=String(c.designator||'');if(!ref)continue;
+   const pads=list(c.pads).filter(p=>finite(p.x)&&finite(p.y)).map(p=>{const pin=String(p.padNumber??''),id=ref+'.'+pin;return {x:p.x,y:p.y,ref,pin,net:p.net||'',level:pinRank.get(id)||(protectedPins.has(id)?'ok':'neutral')};});
+   let x=c.x,y=c.y;
+   if(!finite(x)||!finite(y)){if(!pads.length)continue;x=pads.reduce((v,p)=>v+p.x,0)/pads.length;y=pads.reduce((v,p)=>v+p.y,0)/pads.length;}
+   const level=rank.get(ref)||(pads.some(p=>p.level==='ok')?'ok':'neutral');
+   const center={ref,x,y,level,pin:'',net:''};
+   let x0=x,x1=x,y0=y,y1=y;for(const p of pads){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);extend(p);}
+   groups.push({center,pads,x0,x1,y0,y1});points.push(center,...pads);extend(center);
+ }
+ return {groups,points,minX,minY,maxX,maxY};
+}
+function mapBlock(r,large){
+ if(!list(r.layout?.components).length)return '<div class="mapblank"><strong>没有 PCB 坐标</strong><span>导入 pcb_layout.json 后可在地图中定位。</span></div>';
+ return (large?'<div class="toolbar"><label for="mapRef">器件位号</label><input id="mapRef" list="refs" value="'+esc(state.selected)+'" placeholder="输入位号，如 U1"><datalist id="refs">'+list(r.layout.components).map(c=>'<option value="'+esc(c.designator)+'"></option>').join('')+'</datalist>'+btn('map-find','定位器件')+'</div>':'')+
+ '<div class="mapbox'+(large?' large':'')+'"><canvas class="board" id="board" tabindex="0" aria-label="PCB 风险地图，可用加减键缩放、方向键平移。器件也可按位号查找。"></canvas><div class="maptools">'+
+ [['zoom-in','＋','放大'],['zoom-out','−','缩小'],['zoom-fit','⛶','适配视图']].map(([a,l,title])=>'<button class="iconbtn" data-action="'+a+'" aria-label="'+title+'" title="'+title+'">'+l+'</button>').join('')+'</div><div id="maptip" class="maptip" hidden></div></div>'+
+ '<div class="mapfoot">'+legend()+'<span>滚轮缩放 · 拖动平移</span></div><div id="mapDetail" aria-live="polite">'+mapDetail(r,state.selected,state.selectedPin)+'</div>';
+}
+function mapDetail(r,ref,pin=''){
+ if(!ref)return '';
+ const found=r.findings.map((f,i)=>[f,i]).filter(([f])=>{const pins=findingPins(f,ref);return refsOf(f).includes(ref)&&(!pin||!pins.length||pins.includes(pin));});
+ return '<div class="listrow"><div class="row"><b class="mono">'+esc(ref)+(pin?' · '+esc(pin):'')+'</b><span class="info">'+found.length+' 项关联检查</span></div><div class="chips">'+found.map(([f,i])=>btn('issue',f.title||f.rule_id,'quiet','data-i="'+i+'"')).join('')+'</div></div>';
+}
+let mapApi=null;
+function boardLabel(ctx,ref,x,y,width,height) {
+ const margin=4,available=Math.max(1,width-2*margin);
+ ctx.font='bold 11px monospace';
+ const measured=Math.min(ctx.measureText(ref).width,available);
+ const left=Math.max(margin,Math.min(x+5,width-margin-measured));
+ const baseline=Math.max(13,Math.min(y-5,height-margin));
+ ctx.lineWidth=3;ctx.strokeStyle='#10251c';ctx.strokeText(ref,left,baseline,available);
+ ctx.fillStyle='#e0efe1';ctx.fillText(ref,left,baseline,available);
+}
+function mountMap(r){
+ const canvas=$('board');if(!canvas)return;
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ const model=mapModel(r),box=canvas.parentElement,tip=$('maptip');
+ if(!model.groups.length){box.innerHTML='<div class="mapblank">当前布局缺少可绘制的数值坐标。</div>';return;}
+ let width=0,height=0,raf=0,hover=null,drag=null,observer=null;
+ let camera=state.mapView||null;
+ function bounds(){const b=canvas.getBoundingClientRect();width=Math.max(1,b.width);height=Math.max(1,b.height);const dpr=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);if(!camera)fit();else draw();}
+ function fit(){camera={x:(model.minX+model.maxX)/2,y:(model.minY+model.maxY)/2,k:1};draw();}
+ function scale(){const raw=Math.min((width-50)/Math.max(40,model.maxX-model.minX),(height-52)/Math.max(40,model.maxY-model.minY));return Math.max(.000001,raw)*camera.k;}
+ function project(x,y){const s=scale();return [(x-camera.x)*s+width/2,(camera.y-y)*s+height/2];}
+ function world(px,py){const s=scale();return [camera.x+(px-width/2)/s,camera.y-(py-height/2)/s];}
+ function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;paint();});}
+ function paint(){
+  if(!camera)return;state.mapView={...camera};ctx.clearRect(0,0,width,height);ctx.fillStyle='#142d23';ctx.fillRect(0,0,width,height);
+  const s=scale(),spacing=Math.pow(10,Math.floor(Math.log10(70/s)))*s;
+  const [ox,oy]=project(0,0);ctx.lineWidth=.6;ctx.strokeStyle='#274437';ctx.beginPath();
+  for(let x=((ox%spacing)+spacing)%spacing;x<width;x+=spacing){ctx.moveTo(x,0);ctx.lineTo(x,height);}
+  for(let y=((oy%spacing)+spacing)%spacing;y<height;y+=spacing){ctx.moveTo(0,y);ctx.lineTo(width,y);}ctx.stroke();
+  for(const g of model.groups){
+   const [x,y]=project(g.center.x,g.center.y),[left,top]=project(g.x0,g.y1),[right,bottom]=project(g.x1,g.y0);
+   if(right< -15||left>width+15||bottom< -15||top>height+15)continue;
+   const color=palette[g.center.level],selected=g.center.ref===state.selected;
+   const w=Math.max(6,right-left),h=Math.max(5,bottom-top),gx=(left+right-w)/2,gy=(top+bottom-h)/2;
+   ctx.fillStyle=color+'22';ctx.fillRect(gx-2,gy-2,w+4,h+4);ctx.strokeStyle=selected?'#fff':color;ctx.lineWidth=selected?2:1;ctx.strokeRect(gx-2,gy-2,w+4,h+4);
+   for(const p of g.pads){const [px,py]=project(p.x,p.y);if(px<0||px>width||py<0||py>height)continue;const radius=Math.max(1.2,Math.min(4.2,s*4));ctx.fillStyle=palette[p.level];ctx.fillRect(px-radius,py-radius,2*radius,2*radius);if(selected&&state.selectedPin&&p.pin===state.selectedPin){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,Math.max(5,radius+2),0,2*Math.PI);ctx.stroke();}}
+   if((selected||w>30||h>28||model.groups.length<14)&&x>=0&&x<=width&&y>=0&&y<=height)boardLabel(ctx,g.center.ref,x,y,width,height);
+  }
+  if(hover){const [x,y]=project(hover.x,hover.y);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();}
+ }
+ function nearest(x,y){
+   let best=null,dist=100;for(const p of model.points){const [px,py]=project(p.x,p.y),d=(x-px)**2+(y-py)**2;if(d<dist||d===dist&&p.pin){dist=d;best=p;}}
+   if(best)return best;
+   const [wx,wy]=world(x,y),hit=model.groups.filter(g=>wx>=g.x0&&wx<=g.x1&&wy>=g.y0&&wy<=g.y1).sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0))[0];
+   return hit?.center||null;
+ }
+ function focus(ref,zoom=true,pin=''){
+  const group=model.groups.find(g=>g.center.ref.toLowerCase()===ref.trim().toLowerCase());if(!group){notify('布局中没有该位号或可用坐标。');return;}
+  const pad=pin&&group.pads.find(p=>p.pin===pin),target=pad||group.center;state.selected=group.center.ref;state.selectedPin=pad?pad.pin:'';if(zoom){camera.x=target.x;camera.y=target.y;camera.k=Math.max(pad?2.5:1.6,camera.k);}
+  if($('mapRef'))$('mapRef').value=state.selected;$('mapDetail').innerHTML=mapDetail(r,state.selected,state.selectedPin);draw();
+ }
+ function zoom(f,px=width/2,py=height/2){const [wx,wy]=world(px,py);camera.k=Math.max(.3,Math.min(60,camera.k*f));const [nx,ny]=world(px,py);camera.x+=wx-nx;camera.y+=wy-ny;draw();}
+ function point(e){const b=canvas.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];}
+ canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.2:1/1.2,...point(e));};
+ canvas.onpointerdown=e=>{if(e.button!==0)return;const [x,y]=point(e);drag={x,y,startX:x,startY:y,moved:false};canvas.setPointerCapture(e.pointerId);};
+ canvas.onpointermove=e=>{const [x,y]=point(e);if(drag){if(Math.hypot(x-drag.startX,y-drag.startY)>3)drag.moved=true;camera.x-=(x-drag.x)/scale();camera.y+=(y-drag.y)/scale();drag.x=x;drag.y=y;hover=null;tip.hidden=true;}else{hover=nearest(x,y);tip.hidden=!hover;if(hover)tip.textContent=(hover.ref+(hover.pin?'.'+hover.pin:''))+(hover.net?' · '+hover.net:'')+'　'+({err:'错误',warn:'提醒',ok:'规则覆盖',neutral:'未覆盖'}[hover.level]);}draw();};
+ canvas.onpointerup=e=>{if(!drag)return;const place=!drag.moved&&nearest(...point(e));drag=null;if(place)focus(place.ref,false,place.pin);draw();};
+ canvas.onpointercancel=()=>{drag=null;};canvas.onpointerleave=()=>{hover=null;tip.hidden=true;draw();};
+ canvas.onkeydown=e=>{if(e.key==='+'||e.key==='=')zoom(1.3);else if(e.key==='-')zoom(1/1.3);else if(e.key==='Home')fit();else if(e.key.startsWith('Arrow')){const d=35/scale();camera.x+=e.key==='ArrowRight'?d:e.key==='ArrowLeft'?-d:0;camera.y+=e.key==='ArrowUp'?d:e.key==='ArrowDown'?-d:0;draw();}else return;e.preventDefault();};
+ mapApi={focus,zoom,fit,destroy(){observer?.disconnect();cancelAnimationFrame(raf);}};bounds();if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(bounds);observer.observe(box);}
+}
+function modulesView(r){
+ const h=r.hardware||{},mods=list(h.modules);
+ const summaries=mods.map(m=>'<article class="module"><div class="row between"><h3>'+esc(m.title||m.kind)+'</h3>'+badge(m.confidence==='high'?'高置信度':m.confidence==='medium'?'中置信度':text(m.confidence))+'</div><div class="chips">'+list(m.designators).map(n=>badge(n)).join('')+'</div><small>'+esc(list(m.nets).join(' · '))+'</small>'+list(m.evidence).map(v=>'<p class="info">'+esc(text(v))+'</p>').join('')+'</article>').join('');
+ const reasons={no_candidate:'未发现候选',geometry_unavailable:'缺少坐标',dnp:'标记 DNP',unverified:'待核实',over_limit:'超出限制',measured:'已测量'};
+ const fmt=(x,suffix)=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(2)+' '+suffix:'—';
+ const dec=list(h.decoupling),pairs=list(h.differential_pairs),fast=list(h.high_speed);
+ return panel('识别的电路模块',summaries||empty('暂无可识别模块','可导入包含接口网络与器件信息的工程。'),'根据器件、网名和拓扑提取线索。')+
+ panel('去耦路径',dec.length?table(['供电脚','电容','距离 / 回流','结论'],dec.map(x=>[esc(x.designator+'.'+x.pin)+'<br><small>'+esc(x.net)+'</small>',esc(text(x.capacitor)),esc(fmt(x.distance_mil,'mil'))+'<br><small>'+esc(fmt(x.return_distance_mil,'mil'))+'</small>',badge(reasons[x.status]||text(x.status),x.status==='over_limit'?'err':x.status==='measured'?'ok':'warn')])):empty('暂无去耦分析结果'))+
+ panel('差分对',pairs.length?table(['信号对','线长 + / −','偏差','结论'],pairs.map(x=>[esc(x.positive+' / '+x.negative),esc(fmt(x.positive_mm,'mm')+' / '+fmt(x.negative_mm,'mm')),esc(fmt(x.skew_mm,'mm')),badge(reasons[x.status]||text(x.status),x.status==='over_limit'?'err':x.status==='measured'?'ok':'warn')])):empty('暂无差分对结果','导入包含差分信号的设计或对应约束。'))+
+ panel('高速单端线',fast.length?table(['网络','实测线长','上限','结论'],fast.map(x=>[esc(x.net),esc(fmt(x.length_mm,'mm')),esc(fmt(x.max_length_mm,'mm')),badge(reasons[x.status]||text(x.status),x.status==='over_limit'?'err':x.status==='measured'?'ok':'warn')])):empty('暂无高速单端线约束'));
+}
+function firmwareView(r){
+ const rows=list(r.firmware?.comparisons);
+ return panel('固件与硬件引脚',rows.length?table(['信号','硬件期望','固件声明','核对结果','来源'],rows.map(v=>[esc(text(v.signal)),esc(text(v.expected)),esc(text(v.actual)),statusBadge(v.status)+'<br><small>'+esc(v.reason||'')+'</small>',esc(text(v.source))])):empty('没有可核对的固件声明','在导入工程时一并选取 firmware.json 或支持的源码。'));
+}
+function costView(r){
+ const c=r.cost||{},op=list(c.opportunities);
+ return '<div class="metrics">'+metric('BOM 物料种类',text(c.totalBomLines),'按物料行统计',true)+metric('基础库',text(c.basicPartLines),'Basic')+metric('扩展库',text(c.extendedPartLines),'Extended')+metric('分类未知',text(c.unknownClassLines),'待核实')+'</div>'+
+ panel('降本候选',op.length?table(['位号 / 封装','当前料号','依据与建议'],op.map(o=>[esc(list(o.designators).join('、'))+'<br><small>'+esc(text(o.footprint))+'</small>',esc(text(o.current_part)),esc(text(o.detail))+'<br><small>'+esc(text(o.suggestion))+'</small>'])):empty('当前输入没有可列出的降本机会'),'替代料需核对规格、供应与装配要求。');
+}
+function syncRatio(x){
+ if(x.matched==null)return '无新版 PCB';
+ if(!x.total)return '无上板端点';
+ return (100*x.matched/x.total).toLocaleString('zh-CN',{maximumFractionDigits:1})+'%（'+x.matched+' / '+x.total+'）';
+}
+function diffView(r){
+ const d=r.diff,actions=state.offline?'':btn('baseline','选择基准快照');
+ const kinds={net_added:'新增网络',net_removed:'移除网络',net_renamed:'网络改名',net_rewired:'网络端点变化',pcb_pad_net_changed:'焊盘网络变化',bom_mpn_changed:'原厂料号变化',bom_supplier_part_changed:'供应商料号变化',component_added:'新增器件',component_removed:'移除器件'};
+ const changes=list(d?.changes),sync=list(d?.renameSync);
+ return panel('版本差异',d?(changes.length?table(['变化','对象','基准版本','当前版本'],changes.map(x=>[esc(kinds[x.kind]||text(x.kind)),esc(text(x.target)),esc(text(x.before)),esc(text(x.after))])):empty('两次快照未检出差异')):empty('尚未选择基准快照','用较早的网表与 BOM 为基准，比较当前工程的网络、物料与焊盘。'),d?'变化 '+changes.length+' 项':'',actions)+(sync.length?panel('改名网络的 PCB 同步情况',table(['原网络 → 新网络','PCB 同步率','待核对焊盘'],sync.map(x=>[esc(x.before+' → '+x.after),esc(syncRatio(x)),esc(list(x.unsynced).map(p=>p.target).join('、')||(x.matched==null?'未提供布局':'无'))]))):'');
+}
+function tasksView(r){
+ const tasks=list(r.tasks),review=current().review;
+ if(!tasks.length)return panel('整改任务',empty('没有待列出的整改任务'),'',btn('download-json','导出复检 JSON'));
+ const rows=tasks.map((t,i)=>{const saved=review.tasks[taskKey(r,t.id)]||{},done=saved.done===true;return '<article class="listrow"><div class="row between"><div class="row">'+badge(t.severity==='error'?'错误':'提醒',t.severity==='error'?'err':'warn')+statusBadge(t.status)+'</div><label class="checkline"><input type="checkbox" data-task="'+i+'" '+(done?'checked':'')+' '+(state.offline?'disabled':'')+'>人工已核对</label></div><h3>'+esc(t.title)+'</h3><div class="mono info">'+esc([t.designator,t.pin].filter(x=>x&&x!=='-').join(' · '))+'</div>'+fieldDetail('整改',t.action)+fieldDetail('验证',t.verify)+'</article>';}).join('');
+ return panel('整改任务',rows,'人工记录按工程、变体和检查范围保存。用 previous.json 在下一版复检。',btn('download-json','导出复检 JSON'));
+}
+function historyView(){
+ const entries=[...current().review.history].reverse();
+ if(!entries.length)return panel('审核记录',empty('尚无可显示的审核记录'));
+ const scores=entries.slice(0,15).reverse();
+ const followup=x=>{if(x.resolved==null&&x.unverified==null)return '—';const parts=[];
+  if(x.unverified)parts.push(badge('范围改变，待复验 × '+x.unverified,'warn'));
+  if(x.resolved)parts.push(badge('未再检出，待确认 × '+x.resolved));
+  return parts.join(' ')||'—';};
+ return panel('最近健康度', '<div class="toolbar" style="align-items:flex-end;min-height:100px;gap:5px">'+scores.map(x=>{const score=Number(x.score),height=Number.isFinite(score)?Math.max(4,Math.min(100,score)):4;return '<div style="flex:1;min-width:12px;text-align:center"><small>'+esc(x.score)+'</small><div title="'+esc(timeText(x.time))+'" style="height:'+height*.65+'px;background:#539976;border-radius:3px 3px 0 0"></div></div>';}).join('')+'</div>','由左至右按时间排列，满分 100。')+
+ panel('审核记录',table(['复核时间','健康度','错误 / 提醒','变体','结论','任务复验'],entries.map(x=>[esc(timeText(x.time)),esc(text(x.score)),esc(text(x.errors)+' / '+text(x.warnings)),esc(x.variant||'默认'),badge(...(verdicts[x.verdict]||[text(x.verdict),'neutral'])),followup(x)])));
+}
+function signoffView(r){
+ const v=verdicts[r.verdict]||['待复核','neutral'];
+ const summary=panel('签核结论','<div class="row">'+badge(v[0],v[1])+'<b>'+esc(r.verdict||'—')+'</b></div>'+fieldDetail('装配变体',r.variant||'默认装配')+'<p class="section-foot">'+esc(r.verdictReason||'')+'</p>'+evidenceRows(r)+(r.aiSummary?fieldDetail('AI 整改建议',r.aiSummary):''));
+ if(state.offline)return summary;
+ const variants=list(r.variants);
+ return panel('运行投板签核','<div class="field"><label for="variant">装配变体</label><select id="variant"><option value="">默认装配</option>'+variants.map(v=>'<option value="'+esc(v)+'" '+(v===r.variant?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div><div class="field"><label for="mcu">目标 MCU 位号</label><input id="mcu" placeholder="U1" value="'+esc(current().source?.mcu||r.firmware?.mcu||'U1')+'"></div><label class="checkline"><input id="allowAi" type="checkbox">允许本次将摘要发送至所配置的 AI 服务</label><div class="toolbar">'+btn('rerun','开始签核','primary')+'</div>')+summary;
+}
+function settingsView(r){
+ const doc=state.doctor,draft=state.draft,sheets=state.sheets;
+ if(state.offline)return panel('离线报告',empty('当前使用导出时的复核结果','要运行新检查、导入基准或更改规则，请打开本机 PinEye 工作台。'));
+ let html=panel('运行环境',doc?list(doc.checks).map(c=>'<div class="listrow"><div class="row between"><b>'+esc(c.title)+'</b>'+statusBadge(c.status)+'</div><small>'+esc(c.detail)+'</small></div>').join(''):empty('尚未检查运行环境'),'',btn('doctor','检查环境'));
+ if(!r)return html;
+ html+=panel('工程规则', '<div class="field"><label for="rulesEdit">覆盖当前会话中的规则 YAML</label><textarea id="rulesEdit" rows="5" placeholder="粘贴已审阅的项目规则">'+esc(current().source?.rulesYaml||'')+'</textarea></div><div class="toolbar">'+btn('apply-rules','应用并重新签核')+btn('draft','生成规则草稿')+'</div>'+(draft?'<div class="field"><label for="draftRules">待审阅草稿</label><textarea id="draftRules" rows="6" readonly>'+esc(draft)+'</textarea></div>'+btn('copy-draft','复制草稿'):''));
+ html+=panel('手册取证','<p class="info">选择 PDF 或文本手册提取带页码的候选证据。</p><div class="field"><label for="sheetInput">器件数据手册</label><input id="sheetInput" type="file" accept=".pdf,.txt,application/pdf,text/plain"></div><label class="checkline"><input id="allowSheetAi" type="checkbox">允许本次将手册相关内容发送至所配置的 AI 服务</label><div class="toolbar">'+btn('datasheet','提取候选证据')+'</div>'+(sheets?(list(sheets.candidates).length?table(['页码','类型','候选值','原文'],sheets.candidates.map(x=>[esc(text(x.page)),esc(text(x.kind)),esc(text(x.value)),esc(text(x.quote))])):empty('未提取到候选证据')):'')+(sheets?.aiSummary?fieldDetail('AI 摘要',sheets.aiSummary):''));
+ return html;
+}
+function render(){
+ mapApi?.destroy();mapApi=null;navigation();
+ const r=report(),view=state.view,main=$('main');
+ if(!r&&view!=='settings'){main.innerHTML=welcome();paintSample();}
+ else if(view==='overview')main.innerHTML=overview(r);
+ else {const fn={map:()=>panel('布局坐标',mapBlock(r,true),'焊盘位置由快照提供；灰色表示未被显式规则覆盖。'),issues:issuesView,coverage:coverageView,modules:modulesView,firmware:firmwareView,cost:costView,diff:diffView,tasks:tasksView,signoff:signoffView,history:historyView,settings:settingsView}[view];
+   main.innerHTML=headline(names[view],r?(current().sample?'公开样例 · ':'')+current().name:'本地工作台',r?btn('download','导出 HTML'):'')+(fn?fn(r):'');
+ }
+ if(r)mountMap(r);
+}
+function openDialog(title,body){const d=$('dialog');$('dialogBody').innerHTML='<div class="panelhead"><h2>'+esc(title)+'</h2><button class="iconbtn" data-action="close" aria-label="关闭">×</button></div>'+body;if(!d.open)d.showModal();}
+function closeDialog(){if($('dialog').open)$('dialog').close();}
+async function api(route,body=null,html=false){
+ if(state.offline)throw Error('离线报告仅供查看。请在本机工作台运行分析。');
+ const opts=body===null?{headers:{'X-PinEye':'1'}}:{method:'POST',headers:{'Content-Type':'application/json','X-PinEye':'1'},body:JSON.stringify(body)};
+ const response=await fetch('/api/'+route,opts);
+ if(html&&response.ok)return response.text();
+ let data;try{data=await response.json();}catch{throw Error('未取得本机服务响应（HTTP '+response.status+'）。');}
+ if(!response.ok||data.ok===false)throw Error(data.error||('HTTP '+response.status));
+ return data;
+}
+async function runAnalysis(body,view='overview'){
+ const {_browserKey,...payload}=body;const r=await api('workbench',payload);const entry=register(r,{...body,ai:false});if(r.trustedIdentity===false)entry.source._browserKey=entry.id;state.view=view;state.criteria='all';state.query='';closeDialog();render();
+}
+async function busy(fn){
+ if(state.request)return;state.request=true;$('activity').hidden=false;$('projectPicker').disabled=true;$('main').setAttribute('aria-busy','true');notify('正在处理…');
+ try{await fn();if($('toast').textContent==='正在处理…')$('toast').hidden=true;}
+ catch(err){const msg=String(err.message||err);notify(msg);if($('dialog').open){const node=$('importError');if(node){node.textContent=msg;node.hidden=false;}}}
+ finally{state.request=false;$('activity').hidden=true;$('projectPicker').disabled=state.projects.size<2;$('main').removeAttribute('aria-busy');}
+}
+function fileKey(file,path){
+ const name=String(file.name||'').split(/[\\/]/).at(-1),low=name.toLowerCase();
+ const exact=['netlist.json','bom.csv','pcb_layout.json','sch_drc.json','pcb_drc.json','pineye.snapshot.json','rules.yaml','constraints.yaml','variants.yaml','firmware.json','routes.csv','previous.json'];
+ if(exact.includes(low))return low;
+ if(low==='cube-mismatch.json')return 'firmware.json';
+ if(['cube_constraints.json','pulse_constraints.json'].includes(low))return 'constraints.yaml';
+ if(low==='pulse-link.yaml'&&/(^|\/)variants\//i.test(path))return 'variants.yaml';
+ if(/\.(csv|tsv)$/.test(low))return 'bom.csv';
+ if(/\.enet$/.test(low)&&!/pcb/.test(low))return 'netlist.json';
+ if(/\.(json|yaml|yml)$/.test(low)&&/(constraint|variant)/.test(low)&&/\.ya?ml$/.test(low))return low.includes('variant')?'variants.yaml':'constraints.yaml';
+ if(/\.ya?ml$/.test(low))return 'rules.yaml';
+ if(/\.json$/.test(low)){
+   if(/(netlist|schematic).*(net|list)|netlist/.test(low))return 'netlist.json';
+   if(/pcb.*drc|drc.*pcb/.test(low))return 'pcb_drc.json';
+   if(/sch.*drc|drc.*sch/.test(low))return 'sch_drc.json';
+   if(/pcb.*layout|layout.*pcb/.test(low))return 'pcb_layout.json';
+ }
+ if(/\.(?:epro2|ioc|c|h|cpp|hpp|pdf|txt)$/.test(low))return name;
+ return '';
+}
+async function readEntries(entries){
+ const out=[];
+ async function visit(entry,path=''){
+  if(entry.isFile){const file=await new Promise((resolve,reject)=>entry.file(resolve,reject));out.push({file,path:path+file.name});return;}
+  if(!entry.isDirectory)return;
+  const reader=entry.createReader();
+  for(;;){const children=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));if(!children.length)break;for(const item of children)await visit(item,path+entry.name+'/');}
+ }
+ for(const e of entries)await visit(e);
+ return out;
+}
+async function dropFiles(transfer){
+ const entries=Array.from(transfer.items||[],item=>item.webkitGetAsEntry?.()).filter(Boolean);
+ if(entries.length)return readEntries(entries);
+ return Array.from(transfer.files||[],file=>({file,path:file.webkitRelativePath||file.name}));
+}
+function stageFiles(items){
+ const stage=state.staged;if(!stage)throw Error('请先打开导入窗口。');
+ const next=new Map(stage.files),ignored=[];
+ for(const {file,path} of items){
+  const key=fileKey(file,path);if(!key){ignored.push(file.name);continue;}
+  if(next.has(key)&&next.get(key).path!==path)throw Error('发现多个 '+key+'。请按单个工程或版本分别导入。');
+  next.set(key,{file,path});
+ }
+ const evidenceNames=['netlist.json','bom.csv','pcb_layout.json','sch_drc.json','pcb_drc.json','pineye.snapshot.json'];
+ const evidence=[...next].filter(([key])=>evidenceNames.includes(key));
+ const folders=new Set(evidence.map(([,v])=>v.path.includes('/')?v.path.slice(0,v.path.lastIndexOf('/')):'').filter(Boolean));
+ const archives=[...next.keys()].filter(k=>k.toLowerCase().endsWith('.epro2'));
+ if(folders.size>1||archives.length>1||(archives.length&&evidence.length))throw Error('发现多个来源，请按单块板、同一批快照分别导入。');
+ stage.files=next;stage.ignored=ignored.length;
+ if(!next.size&&ignored.length)throw Error('所选文件里没有可识别的快照、工程或配置文件。');
+}
+function candidateReady(files){return [...files.keys()].some(k=>k.toLowerCase().endsWith('.epro2'))||(files.has('netlist.json')&&files.has('bom.csv'));}
+function showImport(mode='project'){
+ if(state.offline||state.request)return;
+ state.staged={mode,files:new Map(),ignored:0,entry:state.active};renderImport();
+}
+function renderImport(){
+ const s=state.staged,baseline=s.mode==='baseline',files=s.files;
+ const body='<div class="drop" data-drop="dialog"><p><b>拖入单个工程的目录或文件</b></p><div class="actions">'+btn('pick-folder','选择目录')+btn('pick-files','选择文件')+'</div></div>'+
+ '<input type="file" id="folderInput" webkitdirectory multiple hidden><input type="file" id="fileInput" multiple accept=".json,.csv,.tsv,.enet,.yaml,.yml,.h,.hpp,.c,.cpp,.ioc,.pdf,.txt,.epro2" hidden>'+
+ '<p class="section-foot">快照至少包含网表与 BOM。可一并选择 PCB、DRC、规则 YAML、固件或手册。完整工程可用 .epro2。</p>'+
+ '<div class="dropFiles">'+([...files].map(([k,v])=>'<div class="row between"><code>'+esc(k)+'</code><span>'+esc(v.file.name)+'</span></div>').join('')||'尚未选择文件')+'</div>'+
+ (s.ignored?'<p class="statusline">已跳过 '+s.ignored+' 个无关文件。</p>':'')+
+ '<div class="notice" id="importError" hidden></div><div class="toolbar">'+btn('submit-import',baseline?'比较版本':'导入并签核','primary',candidateReady(files)?'':'disabled')+(files.size?btn('clear-stage','清空选择'):'')+(!baseline?btn('demos','载入公开样例','quiet'):'')+'</div>';
+ openDialog(baseline?'添加基准快照':'导入工程',body);
+}
+async function encodeFile(file){
+ const buf=new Uint8Array(await file.arrayBuffer());let binary='';
+ for(let i=0;i<buf.length;i+=24576)binary+=String.fromCharCode(...buf.subarray(i,i+24576));
+ return btoa(binary);
+}
+async function packed(files){const data={};for(const [k,{file}] of files)data[k]=await encodeFile(file);return data;}
+async function submitImport(){
+ const s=state.staged;if(!s||!candidateReady(s.files))throw Error('请提供网表与 BOM，或选择完整的 .epro2 工程。');
+ const files=await packed(s.files);
+ if(s.mode==='baseline'){if(s.entry!==state.active||!current()?.source)throw Error('当前工程已经切换，请重新选择基准。');await runAnalysis({...current().source,before:{files}},'diff');}
+ else {await runAnalysis({files});}
+ state.staged=null;
+}
+function safeEmbedded(value){return JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');}
+function downloadable(){
+ const entry=current();if(!entry)throw Error('请先载入工程。');
+ const clone=document.documentElement.cloneNode(true);
+ for(const id of ['nav','main','dialogBody','projectPicker','toast'])clone.querySelector('#'+id).replaceChildren();
+ clone.querySelector('#shell').classList.remove('open');clone.querySelector('#dialog').removeAttribute('open');
+ clone.querySelector('#toast').hidden=true;clone.querySelector('#activity').hidden=true;clone.querySelector('#crumb').textContent='工程概览';
+ clone.querySelector('#embedded').textContent=safeEmbedded({...entry.report,_sample:entry.sample,_review:entry.review});
+ return '<!doctype html>\n'+clone.outerHTML;
+}
+function download(json=false){
+ const content=json?JSON.stringify(report(),null,2):downloadable(),a=document.createElement('a'),blob=new Blob([content],{type:json?'application/json':'text/html;charset=utf-8'}),url=URL.createObjectURL(blob);
+ a.href=url;a.download=json?'previous.json':'PinEye-'+current().name.replace(/[^\w\u4e00-\u9fff.-]+/g,'-').slice(0,64)+'-复核报告.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notify(json?'已导出 previous.json，可在下次复检时一并导入。':'已导出当前工程的离线 HTML 报告。');
+}
+function demoDialog(){
+ openDialog('载入公开样例','<div class="listrow"><h3>CUBE 桌面信息屏</h3><p class="info">CH32 开源工程的网表、BOM 和布局。</p>'+btn('demo','载入 CUBE','quiet','data-demo="cube"')+'</div><div class="listrow"><h3>Pulse Link</h3><p class="info">使用原创示例核对供电与信号电平。</p><div class="actions">'+btn('demo','载入基线','quiet','data-demo="pulse"')+btn('demo','载入故障版本','quiet','data-demo="fault"')+'</div></div>');
+}
+function selectProject(id){
+ if(!state.projects.has(id))return;state.active=id;state.selected='';state.selectedPin='';state.mapView=null;state.query='';state.criteria='all';state.draft='';state.sheets=null;nav('overview');
+}
+async function dispatch(action,node){
+ const r=report(),entry=current();
+ if(action==='view')return nav(node.dataset.target);
+ if(action==='close')return closeDialog();
+ if(action==='import')return showImport();
+ if(action==='baseline')return showImport('baseline');
+ if(action==='demos')return demoDialog();
+ if(action==='demo')return busy(()=>runAnalysis({demo:node.dataset.demo}));
+ if(action==='pick-folder')return $('folderInput').click();
+ if(action==='pick-files')return $('fileInput').click();
+ if(action==='clear-stage'){state.staged.files.clear();state.staged.ignored=0;return renderImport();}
+ if(action==='submit-import')return busy(submitImport);
+ if(action==='download')return download();
+ if(action==='download-json')return download(true);
+ if(action==='issue')return issueDetails(r,Number(node.dataset.i));
+ if(action==='locate'){closeDialog();nav('map');mapApi?.focus(node.dataset.ref,true,node.dataset.pin||'');return;}
+ if(action==='map-find')return mapApi?.focus($('mapRef').value);
+ if(action==='zoom-in')return mapApi?.zoom(1.35);
+ if(action==='zoom-out')return mapApi?.zoom(1/1.35);
+ if(action==='zoom-fit')return mapApi?.fit();
+ if(action==='doctor')return busy(async()=>{state.doctor=await api('doctor');render();});
+ if(!entry?.source)return;
+ const source=entry.source;
+ if(action==='rerun')return busy(()=>runAnalysis({...source,variant:$('variant').value||undefined,mcu:$('mcu').value.trim()||'U1',ai:$('allowAi').checked},'overview'));
+ if(action==='apply-rules')return busy(()=>runAnalysis({...source,rulesYaml:$('rulesEdit').value,ai:false},'overview'));
+ if(action==='draft')return busy(async()=>{const d=await api('draft-rules',{...source,ai:false});state.draft=d.rulesYaml||'';const old=$('rulesEdit').value;render();$('rulesEdit').value=old;});
+ if(action==='copy-draft'){
+  try{await navigator.clipboard.writeText(state.draft);notify('草稿已复制。');}catch{const box=$('draftRules');box.focus();box.select();notify('请使用系统复制快捷键。');}return;
+ }
+ if(action==='datasheet')return busy(async()=>{
+  const file=$('sheetInput').files?.[0],ai=$('allowSheetAi').checked;
+  if(!file&&!Object.keys(source.files||{}).some(k=>/\.(pdf|txt)$/i.test(k)))throw Error('请先选择 PDF 或文本手册。');
+  const body={ai,files:{}};if(file)body.files[file.name]=await encodeFile(file);else body.files=Object.fromEntries(Object.entries(source.files||{}).filter(([k])=>/\.(pdf|txt)$/i.test(k)));
+  state.sheets=await api('datasheet',body);render();
+ });
+}
+function bind(){
+ $('menuToggle').onclick=()=>$('shell').classList.toggle('open');$('projectPicker').onchange=e=>selectProject(e.target.value);
+ document.addEventListener('click',e=>{const n=e.target.closest?.('[data-view],[data-action]');if(!n||n.disabled)return;
+  if(n.dataset.view)return nav(n.dataset.view);Promise.resolve(dispatch(n.dataset.action,n)).catch(err=>notify(String(err.message||err)));
+ });
+ document.addEventListener('change',async e=>{
+  const n=e.target;
+  if(n.id==='fileInput'||n.id==='folderInput'){
+   try{stageFiles(Array.from(n.files||[],file=>({file,path:file.webkitRelativePath||file.name})));renderImport();}
+   catch(err){const msg=String(err.message||err);notify(msg);if($('importError')){$('importError').hidden=false;$('importError').textContent=msg;}}return;
+  }
+  if(n.id==='severityFilter'){state.criteria=n.value;$('issueRows').innerHTML=issueRows(report());}
+  if(n.dataset.task!==undefined&&!state.offline&&current()){
+   const task=list(report().tasks)[Number(n.dataset.task)];if(!task||!task.id)return;
+   current().review.tasks[taskKey(report(),task.id)]={done:n.checked,time:new Date().toISOString()};storeReview(current());
+  }
+ });
+ document.addEventListener('input',e=>{if(e.target.id==='issueSearch'){state.query=e.target.value;$('issueRows').innerHTML=issueRows(report());}});
+ document.addEventListener('keydown',e=>{if(e.target.id==='mapRef'&&e.key==='Enter')mapApi?.focus(e.target.value);});
+ document.addEventListener('dragover',e=>{if(!state.offline&&e.dataTransfer?.types?.includes('Files')){e.preventDefault();e.target.closest?.('[data-drop]')?.classList.add('drag');}});
+ document.addEventListener('dragleave',e=>e.target.closest?.('[data-drop]')?.classList.remove('drag'));
+ document.addEventListener('drop',async e=>{
+  if(!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();if(state.offline||state.request)return;
+  try{if(!$('dialog').open)showImport();const items=await dropFiles(e.dataTransfer);stageFiles(items);renderImport();}catch(err){notify(String(err.message||err));}
+ });
+}
+async function boot(){
+ const embedded=$('embedded').textContent.trim();
+ if(embedded&&embedded!=='null'){
+  state.offline=true;
+  try{const data=JSON.parse(embedded),stored=data._review,review=stored&&Array.isArray(stored.history)&&stored.tasks?stored:{tasks:{},history:data.generatedAt?[reviewRecord(data)]:[]};
+   register(data,null,{history:false,embeddedReview:review});}
+  catch(err){$('main').textContent='报告数据无法读取：'+err.message;return;}
+ }
+ bind();render();
+ if(!state.offline)await busy(()=>runAnalysis({demo:'cube'}));
+}
+boot();
+})();
+</script>
+</body>
+</html>

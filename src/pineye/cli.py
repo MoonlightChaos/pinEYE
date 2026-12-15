@@ -10,13 +10,13 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from pineye import __version__
+from pineye import __version__, extended_cli
 from pineye.checker import run_checks
 from pineye.cost import analyze_bom_cost
 from pineye.consistency import compare_enets
 from pineye.diff import compare_snapshots, render_diff
 from pineye.intent import draft_rules, rule_coverage
-from pineye.snapshots import FILES, MANIFEST, evidence_source, verify_inputs, verify_snapshot
+from pineye.snapshots import FILES, MANIFEST, evidence_source, review_identity, verify_inputs, verify_snapshot
 from pineye.exporter import (
     ExportArtifacts,
     ExportError,
@@ -198,6 +198,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--allow-origin", action="append", default=[], help="额外允许的 EDA 面板 Origin，需完整匹配")
     p_srv.add_argument("--ignores-file", help="可选：默认人工忽略列表 JSON 文件路径")
 
+    p_srv.add_argument("--open", action="store_true", help="在默认浏览器打开本地工作台")
+    for stage in (p_check, p_rs, p_so, p_oc, draft):
+        extended_cli.variant_args(stage)
+    extended_cli.register(sub)
     return parser
 
 
@@ -223,12 +227,13 @@ def _cmd_check(
     bom_path: str | Path,
     rules_path: str | Path,
     report_path: str | None,
+    args: argparse.Namespace | None = None,
 ) -> int:
     rules = load_rules(rules_path)
     if not (rules.connections or rules.isolated_nets or rules.bom_rules or rules.power_domains):
         raise RuleSchemaError("check 至少需要一条连接、隔离、供电或 BOM 规则")
     netlist = parse_netlist_json(netlist_path)
-    bom_entries = parse_bom_csv(bom_path)
+    bom_entries = extended_cli.variant_bom(args, netlist, parse_bom_csv(bom_path))
     report = run_checks(rules, netlist, bom_entries)
     markdown = render_markdown_report(report, rule_coverage(netlist, bom_entries, rules))
     _write_or_print_report(markdown, report_path)
@@ -290,7 +295,7 @@ def _load_stage_inputs(args: argparse.Namespace, need_bom: bool, need_pcb: bool)
                 if artifacts.pcb_layout_path
                 else None
             )
-            return netlist, bom, pcb
+            return netlist, extended_cli.variant_bom(args, netlist, bom), pcb
 
     net_arg = getattr(args, "netlist", None)
     bom_arg = getattr(args, "bom", None)
@@ -305,7 +310,7 @@ def _load_stage_inputs(args: argparse.Namespace, need_bom: bool, need_pcb: bool)
     netlist = parse_netlist_json(net_arg)
     bom = parse_bom_csv(bom_arg) if need_bom else {}
     pcb = json.loads(Path(pcb_arg).read_text(encoding="utf-8")) if pcb_arg else None
-    return netlist, bom, pcb
+    return netlist, extended_cli.variant_bom(args, netlist, bom), pcb
 
 
 def _offline_inputs(args: argparse.Namespace) -> dict | None:
@@ -340,6 +345,7 @@ def _signoff(args: argparse.Namespace, rules, ignores, manifest):
             return _signoff(offline, rules, ignores, _offline_inputs(offline))
     has_pcb_source = bool(args.pcb or args.project or args.live or args.session)
     netlist, bom, pcb_data = _load_stage_inputs(args, need_bom=True, need_pcb=has_pcb_source)
+    netlist = replace(netlist, project_id=review_identity(manifest, pcb_data, netlist.project_id))
     result = pre_fab_signoff(
         netlist, bom, pcb_layout=pcb_data, rules=rules, ignores=ignores,
         sch_drc=json.loads(Path(args.sch_drc).read_text(encoding="utf-8")) if args.sch_drc else None,
@@ -360,12 +366,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command in extended_cli.COMMANDS:
+            return extended_cli.execute(args, _write_or_print_report)
         manifest = _offline_inputs(args) if hasattr(args, "snapshot") else None
         if getattr(args, "report", None):
             inputs = [
                 Path(value)
                 for key, value in vars(args).items()
-                if key in {"project", "rules", "netlist", "bom", "pcb", "ignores", "sch_drc", "pcb_drc", "pcb_netlist"} and value is not None
+                if key in {"project", "rules", "netlist", "bom", "pcb", "ignores", "variants", "sch_drc", "pcb_drc", "pcb_netlist"} and value is not None
             ]
             folders = {Path(value).parent for key, value in vars(args).items() if key in FILES and value}
             if args.command == "diff":
@@ -496,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_PASS
 
         if args.command == "check":
-            return _cmd_check(args.netlist, args.bom, args.rules, args.report)
+            return _cmd_check(args.netlist, args.bom, args.rules, args.report, args)
 
         if args.command == "run":
             if args.export_dir:
@@ -568,7 +576,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "serve":
             serve_http_bridge(
-                host=args.host,
+                host=args.host, open_browser=args.open,
                 allowed_origins=tuple(args.allow_origin),
                 port=args.port,
                 ignores_path=Path(args.ignores_file) if args.ignores_file else None,
