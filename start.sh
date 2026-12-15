@@ -24,10 +24,10 @@ done
 if [ -z "$package" ] && [ -f "$root_dir/pyproject.toml" ]; then package=$root_dir; fi
 
 check_installed='import sys, pineye, yaml; from importlib.metadata import version; sys.exit(not (sys.version_info >= (3, 10) and pineye.__version__ == version("pineye") == sys.argv[1]))'
-if ! [ -x "$env_python" ] || ! "$env_python" -I -B -c "$check_installed" "$version" 2>/dev/null; then
+if ! [ -x "$env_python" ] || ! "$env_python" -I -X utf8 -B -c "$check_installed" "$version" 2>/dev/null; then
     base_python=""
     for candidate in "$env_python" python3 python; do
-        if "$candidate" -I -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+        if "$candidate" -I -X utf8 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
             base_python=$candidate
             break
         fi
@@ -38,7 +38,7 @@ if ! [ -x "$env_python" ] || ! "$env_python" -I -B -c "$check_installed" "$versi
         module_path=$package
         if [ "$package" = "$root_dir" ]; then module_path="$root_dir/src"; fi
         echo "Checking the supplied release with $base_python (no install)."
-        exec "$base_python" -I -B -c '
+        exec "$base_python" -I -X utf8 -B -c '
 import sys, tempfile, zipfile
 module_path = sys.argv[1]
 if module_path.endswith(".whl"):
@@ -61,9 +61,9 @@ sys.exit(main(["doctor"]))' "$module_path" "$version"
     fi
     set -- --find-links "$root_dir"
     if [ -d "$root_dir/dist" ]; then set -- "$@" --find-links "$root_dir/dist"; fi
-    "$env_python" -I -m pip install --disable-pip-version-check "$@" "$package"
-    "$env_python" -I -c "$check_installed" "$version" || { echo "Installed PinEye version check failed." >&2; exit 2; }
+    "$env_python" -I -X utf8 -m pip install --disable-pip-version-check "$@" "$package"
+    "$env_python" -I -X utf8 -c "$check_installed" "$version" || { echo "Installed PinEye version check failed." >&2; exit 2; }
 fi
 
-"$env_python" -I -B -m pineye doctor
-if [ "$mode" = start ]; then exec "$env_python" -I -B -m pineye serve --open; fi
+"$env_python" -I -X utf8 -B -m pineye doctor
+if [ "$mode" = start ]; then exec "$env_python" -I -X utf8 -B -m pineye serve --open; fi

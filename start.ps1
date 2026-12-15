@@ -1,6 +1,7 @@
 # Start a repository-local PinEye workbench on Windows PowerShell or PowerShell 7.
 param([switch]$Check)
 $ErrorActionPreference = 'Stop'
+# Isolated Python ignores PYTHONUTF8. Set UTF-8 explicitly for redirected console output.
 $RootDir = $PSScriptRoot
 $ReleaseVersion = '1.0.0'
 $EnvPython = Join-Path $RootDir '.venv\Scripts\python.exe'
@@ -21,7 +22,7 @@ Push-Location -LiteralPath $RootDir
 try {
     $Installed = $false
     if (Test-Path -LiteralPath $EnvPython -PathType Leaf) {
-        & $EnvPython -I -B -c $VersionProbe $ReleaseVersion pineye 2>$null
+        & $EnvPython -I -X utf8 -B -c $VersionProbe $ReleaseVersion pineye 2>$null
         $Installed = $LASTEXITCODE -eq 0
     }
     if (-not $Installed) {
@@ -31,7 +32,7 @@ try {
             if (-not $Command) { continue }
             $Prefix = @()
             if ($Name -eq 'py') { $Prefix = @('-3') }
-            & $Command.Source @Prefix -I -c 'import sys;sys.exit(sys.version_info < (3,10))' 2>$null
+            & $Command.Source @Prefix -I -X utf8 -c 'import sys;sys.exit(sys.version_info < (3,10))' 2>$null
             if ($LASTEXITCODE -eq 0) { $Interpreter = $Command.Source; break }
         }
         if (-not $Interpreter) { throw 'PinEye requires Python 3.10 or newer.' }
@@ -58,7 +59,7 @@ if pineye.__version__ != sys.argv[2]:
 from pineye.cli import main
 sys.exit(main(['doctor']))
 '@
-            & $Interpreter @Prefix -I -B -c $DoctorProbe $ModulePath $ReleaseVersion
+            & $Interpreter @Prefix -I -X utf8 -B -c $DoctorProbe $ModulePath $ReleaseVersion
             exit $LASTEXITCODE
         }
         if (-not (Test-Path -LiteralPath $EnvPython -PathType Leaf)) {
@@ -68,15 +69,15 @@ sys.exit(main(['doctor']))
         $PipArgs = @('--find-links', $RootDir)
         $Dist = Join-Path $RootDir 'dist'
         if (Test-Path -LiteralPath $Dist -PathType Container) { $PipArgs += @('--find-links', $Dist) }
-        & $EnvPython -I -m pip install --disable-pip-version-check @PipArgs $Package
+        & $EnvPython -I -X utf8 -m pip install --disable-pip-version-check @PipArgs $Package
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & $EnvPython -I -c $VersionProbe $ReleaseVersion pineye
+        & $EnvPython -I -X utf8 -c $VersionProbe $ReleaseVersion pineye
         if ($LASTEXITCODE -ne 0) { throw 'Installed PinEye version check failed.' }
     }
-    & $EnvPython -I -B -m pineye doctor
+    & $EnvPython -I -X utf8 -B -m pineye doctor
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     if (-not $Check) {
-        & $EnvPython -I -B -m pineye serve --open
+        & $EnvPython -I -X utf8 -B -m pineye serve --open
         exit $LASTEXITCODE
     }
 } finally {

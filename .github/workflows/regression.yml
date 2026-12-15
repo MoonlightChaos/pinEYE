@@ -102,7 +102,18 @@ jobs:
       - name: Windows launcher check
         if: runner.os == 'Windows'
         shell: pwsh
-        run: '& ./smoke/PinEye-1.0.0/start.ps1 -Check'
+        run: |
+          $log = & ./smoke/PinEye-1.0.0/start.ps1 -Check 2>&1
+          $result = $LASTEXITCODE
+          $log | Write-Output
+          if ($result -ne 0) {
+            $detail = ($log | Select-Object -Last 3) -join ' '
+            Write-Output "::error::Launcher exit $result - $detail"
+            exit $result
+          }
+          if (($log -join ' ') -notmatch 'PinEye.+1\.0\.0') {
+            throw 'Launcher output is missing the installed version'
+          }
       - name: macOS launcher check
         if: runner.os == 'macOS'
         run: ./smoke/PinEye-1.0.0/start.sh --check
